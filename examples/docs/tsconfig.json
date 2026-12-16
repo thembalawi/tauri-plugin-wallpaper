@@ -1,0 +1,13 @@
+{
+	"extends": "../../tsconfig.json",
+	"compilerOptions": {
+		"paths": {
+			"tauri-plugin-wallpaper": [
+				"../../lib/main.ts"
+			]
+		}
+	},
+	"include": [
+		"*.ts"
+	]
+}

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-repaint-desktop"
+description = "Enables the repaint_desktop command without any pre-configured scope."
+commands.allow = ["repaint_desktop"]
+
+[[permission]]
+identifier = "deny-repaint-desktop"
+description = "Denies the repaint_desktop command without any pre-configured scope."
+commands.deny = ["repaint_desktop"]

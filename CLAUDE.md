@@ -1,133 +1,89 @@
-# CLAUDE.md
+# tauri-plugin-wallpaper
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+A Tauri 2 plugin that makes a window a desktop wallpaper (behind the icons), pins windows above Show Desktop, delivers mouse and keyboard input to wallpapers, reports visibility per monitor, and sets the OS wallpaper image. Version 5.0.0 runs on the shared Rust core `as-wallpaper` (`../as-wallpaper`, a path dependency) on every target. The GitHub repository is public; the v4 line (4.1.0 for Tauri 2.12) is on crates.io and npm. Dependencies: Tauri 2.13 or newer, Rust 1.93, `@tauri-apps/api` 2.13.0 or newer as the peer (the app keeps it on the minor of its `tauri` crate, which `tauri build` enforces).
 
-## Project Overview
+## Working rules
 
-Tauri Plugin Wallpaper - A cross-platform Tauri plugin for advanced window positioning:
-- **Wallpaper mode**: Attach windows behind desktop icons (Windows, macOS, Linux/X11); per-monitor via `attach({ monitor })`
-- **Pin mode**: Keep windows always-on-top that survive Show Desktop (Windows, macOS, Linux/X11)
-- **Input forwarding** (Windows): global raw-input sink forwards mouse/keyboard to wallpaper windows
-- **Explorer-restart resilience** (Windows): TaskbarCreated broadcast triggers auto re-attach
-- **State & events**: `isAttached`/`isPinned`; events `wallpaper://attached|detached|pinned|unpinned|reattached|occlusion`
-- **Occlusion monitoring**: opt-in poll so frontends can pause rendering under fullscreen apps
-- **Wallpaper image**: set/get the actual OS wallpaper via the `wallpaper` crate
-- **Capabilities**: Runtime feature detection; unsupported platforms (Wayland, mobile) return `Error::Unsupported`
+- **One adapter on the core for every target** (owner ruling: macOS and Linux run on `as-wallpaper` like Windows; the plugin has no `macos.rs`, `linux.rs` or `fallback.rs`). The plugin holds no window-layer code: a desktop behaviour goes into the core and the plugin maps it. Code that differs by target lives only in `platform/handle.rs` (raw handle → `isize`) and `platform/input/` (one implementation per webview engine). A target that is none of the three desktops runs the core's own `Unsupported` module; the plugin has no fallback of its own. Why: the core compiles that module with the same signatures everywhere, so a plugin fallback would duplicate it and add a second path. `Capabilities` gains fields and never loses or renames one (each new one is optional in `lib/main.ts`); `crate::Error::Unsupported` and `crate::Result` stay.
+- **Every outside step is asked.** Each push, tag and publish needs the owner's yes in `AskUserQuestion`, one step at a time. `as-wallpaper` is a path dependency with its version beside the path.
+- **Bun only.** `bun install`, `bun run`, `bun test`, `bunx --bun`; never npm, npx, pnpm, yarn or the `node` runtime.
+- **The one npm exception** is the `publish-npm` job of `.github/workflows/release.yml`: `npm publish` of the already built tarball. Why: npm exchanges the job's OIDC identity for a short-lived token and adds provenance; `bun publish` can do neither.
+- `.claude/settings.json` allows every `git` and `bunx --bun` command, `bun run`, `bun scripts/*`, the cargo build and check commands and read-only `gh` unprompted, and these can run any code; its deny list blocks force pushes, publishing (cargo and Bun), npm, npx, node, pnpm, yarn, releases, repo creation and workflow dispatch, and a push, a tag, the Tauri CLI and `cargo run` ask first. The approval clicks on the `crates-io` and `npm` environments are the real gates.
+- **Secrets stay out of chat, commits, logs and files.** Why: the repository is already public (legacy v4 on GitHub, 4.1.0 on crates.io and npm).
+- Never name a former name of this package or its maker in code, docs, tests or messages.
+- **Names.** Author fields and licence read `mbalawi` (root `tome/decisions/brand/name.md`). The README's support sentence is the one approved by the owner on 2026-12-16; change it only with the owner. It lives in `scripts/support.ts`, the skill carries it, and `test/docs.test.ts` fails unless `README.md` holds it word for word on a line of its own; other docs, issue forms and package descriptions name no system. Code behaviour and runtime error messages stay.
+- **Live desktop.** The example app and anything that creates visible windows run only in front of the owner; check the Tauri CLI with `--version` only, never `tauri dev`. `cargo test` uses the mock runtime and opens no window (the core starts its hidden helper thread there).
+- **Comments.** Only where the code cannot explain itself (root `CLAUDE.md`, "Comments only when 100% needed"); `test/comments.test.ts` fails on a comment of a tracked source or workflow file, or the reason of a Rust `#[ignore = "..."]`, that names the owner, a ruling, a review, a finding, Claude, a stage or a unit id, or says how or where the code was tested ("without a Mac", "not tried on", "unverified", "no Mac here", "never run on", "not exercised", Xvfb, WSL, WSLg, Xephyr, "invisible", "cross-compil", `/mnt/`, and "lab" as prose: "the lab", "our lab", "a lab", "lab measured"; identifiers such as `gtk::lab` and `TAURI_PLUGIN_WALLPAPER_LAB` do not count). Its allow-list in `test/comment-scan.ts` is empty. `test/comment-scan.ts` and `test/comments.test.ts` are identical in electron-as-wallpaper, and the core's `tests/comments.rs` holds the same words.
+- **macOS is checked by cross-compiling only; it is never run here.** The source says nothing about that: the system claims no test on a Mac has confirmed are in the workspace record `tome/projects/wallpaper-libraries/unverified-macos.md`; read it before changing `src/platform/input/appkit.rs` or `ns_map.rs`, and add a claim there when the code starts to rely on a new one. Why: owner ruling 2026-12-15, public files never say how the code was tested.
+- **Public files say nothing about test setup.** Public files (README, CHANGELOG, CONTRIBUTING, SECURITY, issue forms, workflow step names) never say how the code is tested: no display setup, test machines or devices; `test/docs.test.ts` ("public files", with `test/test-setup-words.ts`) checks every one but the workflow step names, and `TUTORIAL.md` and `examples/README.md` too.
+- Change the core in its own repo, never from here.
+- Commit messages: one imperative line saying what and why; a body only when the line cannot carry it.
+- **TypeScript tooling.** Biome 2.5.10 and TypeScript 6.0.3 are dun's exact versions (root and `examples/demo`). `tsconfig.json` is the base shared with electron-as-wallpaper; this one adds the `DOM` and `DOM.Iterable` libs because the package runs in a webview, and the base's other options match. `examples/demo/tsconfig.json` sets `types: ["vite/client"]`, which TypeScript 6 needs for the CSS side-effect imports.
 
-macOS and Linux code cannot be run/tested on this machine: macOS is verified via `cargo check --target aarch64-apple-darwin`; Linux (gtk) cannot even be cross-checked on Windows, so changes there must be based on verified sources, mirroring the patterns in https://github.com/Charlie-XIAO/tauri-plugin-desktop-underlay.
+## Invariants
 
-## Build Commands
+### Threading
 
-```bash
-# Build plugin
-cargo build
+- `as_wallpaper::attach`, `detach` and `set_level` run on the main thread on every target, always through `platform::dispatch`: the core needs the window's own thread on Windows (the main thread in Tauri) and the main thread on macOS; X11 takes any thread. `set_input`, `set_placement`, `state`, `visibility` and the desktop calls run on any thread.
+- The sink runs on the core's threads, and inside `attach`/`detach` on the main thread: it never blocks and never calls `dispatch` or a Tauri getter that waits on the main thread (`available_monitors`). It only reads maps, emits, and hands `Event::Input` to `platform/input`, which queues in the window's lane and schedules a drain on the main thread (`with_webview`, or `run_on_main_thread` for AppKit), never waiting for it.
+- `handle::Wayland` decides from one of the app's windows' raw window handle, never the display handle (on X11 tao opens an X connection per display handle and never closes it), on Linux only: at setup when a window exists, else at the first attach or capabilities call (command thread or main thread, never the sink), then cached.
+- `available_monitors()` and `as_wallpaper::monitors()` are read together in `attach_window_with` and `visibility()` (command threads, or the main thread when the Rust API is called from setup; never the sink; through a window, because the mock runtime's `AppHandle` has no monitor list); that rebuilds the bridge's monitor names, which the sink only reads.
+- Input is delivered on the main thread only: CDP calls, GdkEvents, NSEvents. The core gives physical client pixels. CDP: divide by `as_wallpaper::state(hwnd).scale` for CSS pixels; wheel `deltaY = -delta_y * 100 / 120`, `deltaX = delta_x * 100 / 120`. GDK: divide by the web view's GDK scale (`scale_factor()`, `GDK_SCALE` or the desktop's whole-number window scaling), never by the core's scale (Xft DPI / 96, which GDK does not apply to coordinates); smooth scroll `delta_y = -dy / 120`, `delta_x = dx / 120` (measured: positive `delta_y` scrolls down). AppKit: divide by `as_wallpaper::state(hwnd).scale` for points and flip to the window's bottom-left origin; scrolls are pixel CGEvents, 100 px a notch (the signs are in the record `tome/projects/wallpaper-libraries/unverified-macos.md`).
+- No static stores a window handle; handles are `isize`.
 
-# Run Rust tests (unit + mock-runtime integration tests)
-cargo test
+### Dependencies
 
-# Build TypeScript bindings
-npm run build
+- `tauri` 2.13 with `default-features = false`, and `tauri-plugin` (build) 2.8.1, the release tauri 2.13.1 builds with; on Windows and Linux the `wry` feature is on for `with_webview`. Not on macOS: there `wry` brings objc2's `exception` feature, whose build script needs an Apple C compiler, and the macOS checks run on Windows; `appkit.rs` finds the WKWebView under `WebviewWindow::ns_view()` instead.
+- `as-wallpaper` (`version` 1.0.0 beside `path = "../as-wallpaper"`; builds use the path, the published crate the version) and `raw-window-handle` 0.6 on every target. Tauri implements `HasWindowHandle` but does not re-export the crate, so it is a direct dependency at the version Tauri uses.
+- `webview2-com` and `windows-core` only on Windows; they must match the versions tauri's wry uses (0.39 and 0.62 with Tauri 2.13), or the WebView2 types do not line up.
+- `gtk` 0.19 and `webkit2gtk` 3 only on Linux, the versions tauri's wry uses since Tauri 2.13, so `with_webview` hands over the same `WebView` type (both gtk lines link the native `gdk-3`, so one release of the plugin cannot support Tauri 2.12 and 2.13 at once); `gdk` and `glib` come through `gtk`'s re-exports.
+- `objc2` 0.6, `objc2-foundation` and `objc2-app-kit` 0.3 only on macOS, at tao's and wry's versions, default features off; CGEvent calls go through a small `extern` block in `appkit.rs`, not a crate.
 
-# Lint/format
-npm run check
+## Layout
 
-# Run TypeScript tests (vitest)
-npm test
+- `src/lib.rs`: `init()`, `WallpaperExt`, event names, the `Destroyed` hook.
+- `src/desktop.rs`: `Wallpaper<R>`; dispatches window calls to the main thread, emits events, starts the core with its sink, builds `Host` per call (the core started, at setup; the app's windows are native Wayland, decided once by `handle::Wayland`), and answers the desktop commands (`visibility`, icons, repaint, dump) from the core.
+- `src/commands.rs`, `src/models.rs` (requests, payloads, `Capabilities`), `src/error.rs`, `src/state.rs` (label bookkeeping, pure).
+- `src/platform/mod.rs`: `dispatch()` runs a closure on the main thread and waits.
+- `src/platform/core.rs`: the adapter, the same on every target. attach/detach/pin/unpin call `as_wallpaper::{attach, detach, set_level}`; `reset` is `repaint_desktop` (never `SPI_SETDESKWALLPAPER`); `set_interactive` is `set_input`; no monitor is `Placement::Keep`. Monitors: `Pairing::new` (pure, unit-tested) pairs each named Tauri monitor with the core monitor of the same physical rect (each edge within 1 px; never a point, because mixed-scale macOS rects overlap); ties go to the device named like the Tauri monitor, then one not yet taken, then the closer rect, then the core's order. A `monitor` option is a Tauri name (through its pair) or a core device name, and goes as `MonitorSelector::Device(device)` on every OS; unknown to both, or a Tauri monitor without a pair, is `MonitorNotFound` (the core's error when `as_wallpaper::monitors()` failed). On Windows Tauri's names are the device names, so the core gets the same name as before. `capabilities_from(core, host, delivers)` is pure: attach, detach and reset need a running core, windows it can take (not native Wayland) and a desktop layer; pin, unpin and occlusion the first two; `inputForwarding` and `interactive` also need `input::Native::DELIVERS`; `icons` (the core's `Icons` by name, `unknown` for a value it adds later), `iconsCovered` (`Icons::Covered`) and `keyboardInput` (`Keyboard::Available` and delivery) are present only when attach is available.
+- `src/platform/handle.rs`: raw window handle → `isize` (Win32 `HWND`; Xlib/Xcb client XID; AppKit content `NSView`, which the core takes for its window); a native Wayland handle is `Unsupported` with a message naming `GDK_BACKEND=x11`. `from_raw`, `is_wayland` (a window handle) and `Wayland::decide` (cached once a handle is read) are pure and unit-tested.
+- `src/platform/bridge.rs`: the core's event sink, the same on every target. Handle → label map; core device name → Tauri monitor name map (`set_monitor_names` from command threads, `tauri_name` pure; a device not in it keeps the core's name), applied to the `monitor` of visibility and geometry events and to `visibility()`; core events → `wallpaper://*` events; `Visibility` drives `wallpaper://occlusion` while the monitor runs; `Lost` emits and clears state, and the plugin never recreates windows.
+- `src/platform/input/mod.rs`: the `Input` trait (`DELIVERS`, `push`, `clear`, `forget`) and `Native`, this target's implementation. The bridge forwards every `Event::Input` and never decides from `Icons`.
+- `src/platform/input/cdp.rs`: WebView2 input. `Mapper::map` (pure, unit-tested) turns `InputEvent` into `Input.dispatchMouseEvent` / `Input.dispatchKeyEvent`; each window has one serial lane that sends the next call from the previous call's completion handler.
+- `src/platform/input/gtk.rs`: WebKitGTK input. Synthesised GdkEvents go straight to the WebKitWebView with `gtk_widget_event` (pointer events on its own GDK window, keys on the toplevel's). WebKitGTK hands every key press the page leaves unhandled, except arrow keys, back to GTK (`gtk_main_do_event`), where the toplevel GtkWindow would run the app's key handlers, accelerators, mnemonics and Tab focus moves. So each attached window's lane holds hooks, set up at its first drain that delivers an action and undone on the main thread at `clear`/`forget`: an `event` handler on the toplevel (it runs before every `key-press-event` handler) that stops a key press matching one the lane delivered (time, keycode, keyval, state) and hands it back to the web view so WebKitGTK clears its forward flag; a `context-menu` handler on the web view that returns true (no native menu, which would grab the real pointer and keyboard; the DOM `contextmenu` still fires); and a GtkWindowGroup of the toplevel's own, because tao leaves every window in GTK's default group, where a modal dialog's grab would take handed-back keys (the toplevel returns to the group it had). While the toplevel is insensitive (`set_enabled(false)`) GTK gives a handed-back key to no handler, so the page loses the mirrored key after each one it leaves unhandled (documented, not handled). Its `lab` test (`#[ignore]`, `TAURI_PLUGIN_WALLPAPER_LAB=1`) opens a real window on an Xvfb display and checks in the page that moves, hover, clicks, double clicks, the wheel, keys and typed text arrive at the right CSS coordinates; that handed-back F5 and Ctrl+Q reach no `key-press-event` handler of the toplevel while a real key does, and the page gets the key after them; that with a modal dialog of the app open (default group) a handed-back Escape leaves it open and the page gets the next key; that a right click the page does not cancel opens no popup and no grab; that `clear` disconnects both hooks and restores the default group; and that a drain left over from before the `clear` sets up nothing.
+- `src/platform/input/appkit.rs`: WKWebView input (its unverified claims are in the workspace record `tome/projects/wallpaper-libraries/unverified-macos.md`). Synthesised NSEvents go to the WKWebView's responder methods, never `-[NSWindow sendEvent:]`, which could make the wallpaper key and bring the app forward; scrolls and the back and forward buttons are CGEvents wrapped with `eventWithCGEvent:`. WKWebView resends a key press the page leaves unhandled through `-[NSApp sendEvent:]`, which runs the main menu's key equivalents, so Command shortcuts are never mirrored (`ns_map`); other unhandled keys are still resent, and a right click the page does not cancel may open WKWebView's native menu (both unverified, in the record).
+- `src/platform/input/{mirror,lane,gdk_map,ns_map}.rs`: pure, compiled under `test` on every target. `mirror`: core events → engine-neutral actions (enter before the first pointer event, leave at the last position, held buttons, the text each held key typed). `lane`: the per-window queue of `gtk` and `appkit` (moves coalesce, a full queue drops only moves and wheel steps, a drain that never ran is replaced after 2 s). `gdk_map`: GdkEvent fields (keyval from the key's name, the typed text or the US layout; X keycode = evdev + 8 from the set-1 scan; a core double click is one `GDK_2BUTTON_PRESS`, and a single click that WebKitGTK's own click counter would count on (same button, within `gtk-double-click-time` and `gtk-double-click-distance`) is timed past the double-click time; event times on a 64-bit clock, sent as their low 32 bits like X server times; `SentKeys`, the mirrored presses WebKitGTK may hand back, capped by order at 1024 with no time limit). `ns_map`: NSEvent fields (Mac key code from the core's Mac table read backwards, AppKit's characters for keys that type none, modifier keys as `flagsChanged`; Caps Lock, keys without a Mac key code and keys pressed or released with Command held are not delivered).
+- Targets without a desktop use `Inert` in `input/mod.rs`: the core mirrors nothing there, `DELIVERS` is false.
+- `lib/main.ts`: the JS API. `test/main.test.ts` (`bun:test`, the Tauri API mocked), `test/check-pack.test.ts` and `test/reference.test.ts`.
+- `scripts/build.ts`: reads its entries from `exports` in `package.json` (as dun's does): `./dist/<name>.js` builds `lib/<name>.ts` with `Bun.build`, ESM, target browser, `@tauri-apps/api` external, not minified, no sourcemaps; declarations from `tsc -p tsconfig.build.json`. It fails when an `exports` target is missing. `bun run build` then runs `scripts/reference.ts`, because the build empties `dist/`; string `exports` (`./reference.json`, `./package.json`) are not code. `scripts/check-pack.ts` (dun's, plus the `files` check): every `exports` target in the packed tarball (so `dist/reference.json`), every `files` entry (so `skills/`), no source map.
+- `scripts/reference.ts` writes `dist/reference.json` (exported as `./reference.json`, the file the mbalawi.com docs copy): from `lib/main.ts` through the TypeScript compiler API, the functions (signature, parameters, doc), constants, types (fields with type, optional, doc and `@default`; a type alias's text and its string values), the events of `WallpaperEvent` (name, key, the `on*` listener whose body names it, the payload of its handler and the payload's fields), the `Capabilities` fields; the Rust, Tauri and `@tauri-apps/api` minimums from `Cargo.toml` and `package.json`; the permissions from `permissions/` (`wallpaper:default` and its set, each command's allow and deny); and every sample in `examples/docs/` with its title. It fails, and `test/reference.test.ts` fails, when an exported function, constant, type, field, event or payload field has no doc comment or an event has no listener; the test also holds the events to the Rust `EVENT_*` names and the permissions to `build.rs` COMMANDS. Doc text describes behaviour by API values (the `Capabilities` fields, `availableMonitors()` names) and never names a system; `test/reference.test.ts` fails on a name from `SYSTEM_NAMES` in `test/system-names.ts` in any description or sample comment of the built reference, and `test/docs.test.ts` applies the same word list to `README.md` (all but the support sentence), `TUTORIAL.md`, `SECURITY.md`, `CHANGELOG.md`, `examples/README.md`, the Rust doc comments outside `src/platform/` and the prose fields (name, description, label) of the issue forms. The Rust API is documented on docs.rs, not here.
+- `examples/docs/`: the samples the docs pages show. Each `.ts` and `.rs` file (but `build.rs`) is one sample, its first line a `// title` comment; `capabilities/*.json` are samples titled by their `description`; the id is the file name without its extension. The `.ts` samples import `tauri-plugin-wallpaper`, which `paths` in `examples/docs/tsconfig.json` maps to `lib/main.ts`, and `bun run typecheck` (its second `tsc` run, `-p examples/docs`) compiles them; the mapping stays out of the root `tsconfig.json`, because Bun's runtime applies `paths` from the nearest tsconfig. The folder is also a Tauri app crate (`Cargo.toml`, `build.rs`, `tauri.conf.json`, its own `Cargo.lock`, the demo's icons) whose `[[bin]]` targets are the `.rs` samples. Why a crate and not a `[[example]]` of the plugin: a sample written as app code needs `tauri::generate_context!()` and `tauri-build`, which read an app's `tauri.conf.json` and check the capability's permissions against the plugin's, and the plugin crate has neither; on the macOS check target it also has no default runtime (`wry` is off there). `cargo check` and `cargo clippy` compile them and open nothing; nothing in the folder is ever run.
+- `skills/tauri-plugin-wallpaper/`: the Agent Skill the npm package ships (`SKILL.md`, `references/`), generated by `scripts/skill.ts` (`bun run skill`) from the same reference, permissions and samples; `test/skill.test.ts` fails on drift, on frontmatter outside the Agent Skills spec, on a name the reference does not know, on a `SKILL.md` without the support sentence and on a system name outside it. The crate's `include` leaves it out.
+- `build.rs` COMMANDS and `permissions/default.toml`: every command is in both; the build regenerates `permissions/autogenerated/` and `permissions/schemas/`.
+- `media/logo.svg` is the shared wallpaper-libraries logo (root `tome/decisions/packages/wallpaper-libraries.md`, "Two pages, one engine"), identical in all three repos except `aria-label`; never redraw it.
+- `examples/demo/`: the example (Bun, Vite, React), the same control window and wallpaper page as electron-as-wallpaper's demo (root `tome/projects/wallpaper-libraries/demo-ui.md`); a change to one demo is made to both. The frontend imports the plugin source through a Vite alias; `src-tauri` depends on the crate by path. Its `bunfig.toml` sets `[run] bun = true`, so package bins run on Bun; the `tauri` script is `tauri dev` and starts the demo (it opens windows on the owner's desktop: ask first). Any other CLI command runs the binary directly, `./node_modules/.bin/tauri <command>` from `examples/demo`, never through `bun run tauri` (that prepends `dev`) and never `bunx --bun tauri`, which breaks the Tauri CLI.
 
-# Run example app
-cd app && npm run tauri
-```
+## Verify
 
-## Architecture
+From the repo root, each must exit 0:
 
-### Dual-Platform Structure
+- `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
+- `cargo check` and `cargo clippy --all-targets -- -D warnings` with `--target aarch64-apple-darwin` and `--target x86_64-apple-darwin` (the macOS code cannot run here)
+- Linux, in the `wallpaper-lab` WSL distro (never enable systemd; Xvfb only), with `PATH="$HOME/.cargo/bin:$HOME/.bun/bin:$PATH"` and `CARGO_TARGET_DIR=$HOME/target/tauri-plugin-wallpaper-linux`, from `/mnt/d/mbalawi/tauri-plugin-wallpaper`: `cargo clippy --all-targets -- -D warnings` and `cargo test`; then the input lab test on an Xvfb display of its own (never one another session uses), with `GDK_BACKEND=x11`, `DBUS_SESSION_BUS_ADDRESS=disabled:`, `GTK_A11Y=none`, `TAURI_PLUGIN_WALLPAPER_LAB=1`, once with `GDK_SCALE=1` and once with `GDK_SCALE=2`: `cargo test --lib gtk::lab -- --ignored --test-threads=1`; end the Xvfb and anything left with its `DISPLAY` by PID. Call it through a script file: `MSYS_NO_PATHCONV=1 wsl.exe -d wallpaper-lab --cd /mnt/d/mbalawi/tauri-plugin-wallpaper -- bash <script>`.
+- `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps`
+- `bun run typecheck` (tsc under Bun: `lib/`, `test/`, `scripts/`, then `examples/docs/` with its own tsconfig), `bun run lint` (Biome: tabs, 120 columns; `bun run fix` applies it), `bun test`, `bun run build`
+- `bun pm pack --destination pack`, then `bun scripts/check-pack.ts pack/tauri-plugin-wallpaper-<version>.tgz` (every `exports` target, so `dist/reference.json`, and every `files` entry, so `skills/`)
+- in `examples/demo`: `bunx --bun tsc --noEmit` and `bun run build` (Vite)
+- in `examples/demo/src-tauri`: `cargo check`, `cargo fmt --check`, `cargo clippy -- -D warnings`
+- in `examples/docs`: `cargo fmt --check`, `cargo clippy -- -D warnings` (compiles the Rust samples and checks the capability sample)
 
-- **Rust plugin** (`src/`): Core Win32 integration compiled as Tauri plugin
-- **TypeScript bindings** (`lib/main.ts`): JavaScript API that invokes Rust commands
+Run `cargo fmt --all` and `bun run fix` last, after every edit.
 
-### Core Rust Files
+## Releasing
 
-- `lib.rs`: Plugin entry point, exports `init()`, `WallpaperExt`, event name consts; `on_event` hook cleans state on window Destroyed
-- `desktop.rs`: `Wallpaper<R>` state struct; delegates to `platform::imp` via main-thread dispatch; emits events; runs the occlusion poll thread; registers the Windows reattach callback; wallpaper-image via `wallpaper` crate
-- `state.rs`: pure-Rust attached/pinned bookkeeping (`WindowStates`), unit-tested without OS calls
-- `commands.rs`: IPC command handlers for JavaScript bridge
-- `models.rs`: Request DTOs, `AttachOptions`, `Capabilities`, event payloads
-- `error.rs`: `Error` enum incl. `Unsupported { feature, reason }`; serialized as message strings over IPC
+Use `.claude/skills/tauri-plugin-wallpaper-release/SKILL.md`. Never publish, tag or push a release without the owner.
 
-### Platform Backends (`src/platform/`)
-
-- `mod.rs`: cfg-selects the backend as `imp`; `dispatch()` runs closures on the main thread (blocking, deadlock-safe - tauri runs inline if already on main thread). AppKit/GTK require the main thread; Win32 subclassing must happen on the window's owning thread.
-- `windows/`: WorkerW attach with retry (`attacher.rs`), WNDPROC-subclass pin (`pinner.rs`), wallpaper reset (`reseter.rs`), Win11 rounded-corner fix (`corners.rs`), hidden helper window + message pump (`helper.rs` - hosts raw input and TaskbarCreated; its WNDPROC must NEVER block), raw-input translation/fan-out (`input.rs`, ported from electron-as-wallpaper), attached-registry + reattach callback (`reattach.rs`), occlusion via `SHQueryUserNotificationState`
-- Input forwarding rules (`input.rs`, empirically verified on this machine — do not remove): forward ONLY while the desktop is foreground (check the foreground's ROOT ancestor class ∈ {Progman, WorkerW} — attached windows are WorkerW children so their root is WorkerW), post mouse to the WebView2 input child (`Chrome_WidgetWin_1`, found via recursive `EnumChildWindows` — it is NOT a direct child: `Tauri Window -> WRY_WEBVIEW -> Chrome_WidgetWin_0 -> Chrome_WidgetWin_1`), rate-cap synthetic mouse moves (posted WM_MOUSEMOVE is not coalesced by the OS). Removing any of these floods the main thread and makes the app lag.
-- Mouse routing (v4.1, adapted from ZengQifeng1994's electron-as-wallpaper fork): per-target `GetWindowRect` point containment (NOT their `WindowFromPoint`+`IsChild` — that breaks on Win11 24H2 where icons root to Progman, a sibling of WorkerW) + a `cursor_over_desktop_layer` guard so context menus/tray flyouts above the desktop eat the input.
-- Wheel CANNOT be posted as WM_MOUSEWHEEL (verified empirically at both Chrome_WidgetWin_1 and Chrome_RenderWidgetHostHWND): Chromium's RerouteMouseWheel (ui/base/win/mouse_wheel_util.cc) does WindowFromPoint on the lParam coords, finds explorer's icon list (foreign process, no reroute-OK prop) and drops the message. Instead `input.rs` invokes a wheel callback (registered in `desktop::init`) that evals a DOM WheelEvent dispatch into the webview at the element under the cursor — deltas ±100/notch DOM convention (sign flipped from the raw ±120), coords converted from physical px in-page via devicePixelRatio.
-- Keyboard CANNOT be forwarded synthetically: Chromium/TSF drops key messages without real focus (WM_SETFOCUS fakes don't work). Instead `input.rs` requests REAL focus via a callback into tauri (`set_focus_callback`, registered in `desktop::init`) while the gate is open, and skips keyboard forwarding when a target is focused — real keys then arrive natively (forwarding on top would double them).
-- `macos.rs`: objc2 `msg_send!` - attach = `CGWindowLevelForKey(desktopWindow) - 1`, pin = floating level; collection behaviors (canJoinAllSpaces/stationary/ignoresCycle); `setInteractive` = level toggle; occlusion via `occlusionState` (visible = `state & 0x2002`, macOS 26 caveat)
-- `linux.rs`: GTK - attach = `WindowTypeHint::Desktop`, pin = `set_keep_above` + `stick`; X11 only, Wayland detected via env and returns `Unsupported`
-- `fallback.rs`: mobile/other - everything `Unsupported`
-
-### Threading Rules (Windows)
-
-- The helper window's WNDPROC never blocks and never uses `SendMessage` — `PostMessageA` only (deadlock invariant)
-- No static ever stores `HWND` (not `Send`); store `isize` and reconstruct at call sites
-- The reattach callback runs on a fresh thread spawned by the WNDPROC; it may block on `platform::dispatch`
-
-### Win32 Strategies
-
-**Wallpaper (attach/detach):**
-1. Find `Progman` window
-2. Send message `0x052C` to spawn `WorkerW` layer
-3. `SetParent()` to reparent window under `WorkerW`
-4. Window renders behind desktop icons
-5. Disable Win11 rounded corners (`DWMWCP_DONOTROUND`); restored on detach
-
-**Pin (pin/unpin):**
-1. Set window to `HWND_TOPMOST`
-2. Subclass WNDPROC via `SetWindowLongPtrW`
-3. Intercept `WM_WINDOWPOSCHANGING` - when `pos->x == -32000` (Win+D), set `SWP_NOMOVE | SWP_NOSIZE` flags to block
-4. Always set `hwndInsertAfter = HWND_TOPMOST`
-
-### Dependency Constraints
-
-- The `windows` crate version must track what tauri (via tao/wry) uses, or `HWND` types mismatch
-- `tauri` is depended on with `default-features = false` (no wry) like official plugins; the consuming app enables the runtime
-- Platform deps are target-gated (`windows`/`objc2`/`gtk`+`gdk`)
-
-### Plugin Pattern
-
-```rust
-use tauri_plugin_wallpaper::WallpaperExt;
-
-// Wallpaper mode
-app_handle.wallpaper().attach_window(&window)?;
-app_handle.wallpaper().detach_window(&window)?;
-
-// Pin mode
-app_handle.wallpaper().pin_window(&window)?;
-app_handle.wallpaper().unpin_window(&window)?;
-```
-
-### JavaScript API
-
-Commands: `plugin:wallpaper|{attach,detach,reset,pin,unpin,capabilities,is_attached,is_pinned,set_interactive,start_occlusion_monitor,stop_occlusion_monitor,set_wallpaper_image,get_wallpaper_image}`
-
-```typescript
-import {
-  attach, detach, reset, pin, unpin, capabilities,
-  isAttached, isPinned, setInteractive,
-  startOcclusionMonitor, stopOcclusionMonitor,
-  setWallpaperImage, getWallpaperImage,
-  onAttached, onDetached, onPinned, onUnpinned, onReattached, onOcclusionChanged,
-} from "tauri-plugin-wallpaper";
-```
-
-### Permissions
-
-New commands must be added to `build.rs` COMMANDS array for permission auto-generation.
-
-## Example App
-
-`/app` contains a demo with three windows:
-- **main**: Control panel with Wallpaper/Pin sections
-- **wallpaper**: Clock display for wallpaper mode
-- **pin**: Clock display for pin mode
+- `.github/workflows/ci.yml`: Rust on Windows, macOS and Linux (`ubuntu-24.04`, the lab's release), each on 1.93.0 (the declared `rust-version`) and stable (fmt on stable only; clippy, tests; `cargo check` on macOS; on Linux Tauri's prerequisite packages and the `gtk::lab` input test under `xvfb-run` at `GDK_SCALE` 1 and 2 with the Verify environment; docs, and the fmt and clippy of the example app and of the docs samples crate, on Windows) with the core checked out beside the repo and the runner's own rustup; TypeScript (typecheck, lint, test, build, pack, check-pack, install the tarball in a scratch folder, import it and typecheck its declarations, the example frontend's tsc and Vite build); the job `ci` needs both and is the required check (`.github/rulesets/protect-main.json`).
+- `.github/workflows/release.yml`, dun's design for two registries: `version` checks both names and one version in `Cargo.toml` and `package.json`, compares each registry and the GitHub Release, and fails when an unpublished version is not newer than the registry's latest. `version` reads the manifest with `cargo metadata`, and the core dependency's exact `x.y.z` as its `core` output (it fails without one); `build` and `check` check the core out at its tag `v<core>`, and CI keeps the core's `main`. `build` (Windows, Rust pinned as `RUST_TOOLCHAIN` in `env`, fmt on stable) gates on the `CHANGELOG.md` section, runs the same checks as CI, `cargo package --locked` and `bun pm pack`, runs check-pack, and passes the commit, the core commit, the sha256 of the tarball and of the crate's file list as job outputs (the `.crate` sha256 is in the summary only). `check` runs CI's Rust checks on Linux (with the input lab test) and macOS on the pinned toolchain, packaging nothing (the crate and the tarball are the same files on every runner); both publish jobs need `build` and `check`. `publish-npm` (environment `npm`) checks the pinned npm and the tarball's sha256, then publishes with provenance. `publish-crate` (environment `crates-io`) checks out the same commits with the pinned Rust, compares the file list, then `cargo publish --locked --no-verify` through `rust-lang/crates-io-auth-action`. Each publish job skips a version already published. `release` tags `v<version>` with notes cut from the changelog, only when each publish job succeeded or was skipped because its registry had the version.
+- Before the first release, `as-wallpaper` must be on crates.io, or `cargo package` refuses (the dependency carries `version` beside `path` for it). Both packages exist since 4.1.0, so no version is published by hand; the owner adds the trusted publishers first.
+- Actions are pinned by full SHA; dependabot bumps them and the Bun packages of the root and `examples/demo` monthly. Cargo stays out of dependabot: it checks out this repository alone and cannot resolve the core's path dependency.

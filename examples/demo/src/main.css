@@ -1,0 +1,46 @@
+body {
+	margin: 12px;
+	font:
+		13px system-ui,
+		sans-serif;
+	color: #222;
+}
+fieldset {
+	margin: 0 0 10px;
+	border: 1px solid #ccc;
+	border-radius: 6px;
+}
+legend {
+	font-weight: 600;
+}
+button {
+	padding: 4px 10px;
+	margin: 2px 4px 2px 0;
+}
+table {
+	width: 100%;
+	border-collapse: collapse;
+}
+td,
+th {
+	padding: 2px 6px;
+	text-align: left;
+	border-bottom: 1px solid #eee;
+}
+.hidden {
+	color: #b00;
+}
+.visible {
+	color: #070;
+}
+#status,
+#log {
+	font: 11px monospace;
+}
+#log {
+	height: 160px;
+	padding: 4px;
+	overflow: auto;
+	white-space: pre-wrap;
+	background: #f6f6f6;
+}

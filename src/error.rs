@@ -8,19 +8,15 @@ pub enum Error {
     Io(#[from] std::io::Error),
     #[error(transparent)]
     Tauri(#[from] tauri::Error),
-    #[cfg(windows)]
+    /// An error from the shared core `as-wallpaper`.
     #[error(transparent)]
-    Windows(#[from] windows::core::Error),
+    Core(#[from] as_wallpaper::Error),
     #[error("window with label \"{0}\" not found")]
     WindowNotFound(String),
     #[error("monitor \"{0}\" not found")]
     MonitorNotFound(String),
     #[error("wallpaper image operation failed: {0}")]
     WallpaperImage(String),
-    #[error("wallpaper helper thread failed to start")]
-    HelperThread,
-    #[error("wallpaper helper window could not be created")]
-    HelperWindow,
     #[error("\"{feature}\" is not supported on this platform: {reason}")]
     Unsupported {
         feature: &'static str,
@@ -28,12 +24,6 @@ pub enum Error {
     },
     #[error("failed to run on main thread")]
     MainThread,
-    #[error("Progman window not found")]
-    ProgmanWindowNotFound,
-    #[error("WorkerW window not found")]
-    WorkerWindowNotFound,
-    #[error("failed to subclass window procedure")]
-    SubclassFailed,
 }
 
 impl Serialize for Error {
@@ -57,8 +47,20 @@ mod tests {
     }
 
     #[test]
-    fn worker_window_not_found_message() {
-        let error = Error::WorkerWindowNotFound;
-        assert_eq!(error.to_string(), "WorkerW window not found");
+    fn unsupported_message_names_feature_and_reason() {
+        let error = Error::Unsupported {
+            feature: "visibility",
+            reason: "this platform is not supported yet",
+        };
+        assert_eq!(
+            error.to_string(),
+            "\"visibility\" is not supported on this platform: this platform is not supported yet"
+        );
+    }
+
+    #[test]
+    fn core_errors_keep_their_message() {
+        let error = Error::from(as_wallpaper::Error::NotAttached);
+        assert_eq!(error.to_string(), "the window is not attached");
     }
 }

@@ -319,6 +319,18 @@
           "markdownDescription": "Denies the capabilities command without any pre-configured scope."
         },
         {
+          "description": "Enables the desktop_icons_visible command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-icons-visible",
+          "markdownDescription": "Enables the desktop_icons_visible command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the desktop_icons_visible command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-icons-visible",
+          "markdownDescription": "Denies the desktop_icons_visible command without any pre-configured scope."
+        },
+        {
           "description": "Enables the detach command without any pre-configured scope.",
           "type": "string",
           "const": "allow-detach",
@@ -329,6 +341,18 @@
           "type": "string",
           "const": "deny-detach",
           "markdownDescription": "Denies the detach command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the dump_desktop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-dump-desktop",
+          "markdownDescription": "Enables the dump_desktop command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the dump_desktop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-dump-desktop",
+          "markdownDescription": "Denies the dump_desktop command without any pre-configured scope."
         },
         {
           "description": "Enables the get_wallpaper_image command without any pre-configured scope.",
@@ -379,6 +403,18 @@
           "markdownDescription": "Denies the pin command without any pre-configured scope."
         },
         {
+          "description": "Enables the repaint_desktop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-repaint-desktop",
+          "markdownDescription": "Enables the repaint_desktop command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the repaint_desktop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-repaint-desktop",
+          "markdownDescription": "Denies the repaint_desktop command without any pre-configured scope."
+        },
+        {
           "description": "Enables the reset command without any pre-configured scope.",
           "type": "string",
           "const": "allow-reset",
@@ -389,6 +425,18 @@
           "type": "string",
           "const": "deny-reset",
           "markdownDescription": "Denies the reset command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_desktop_icons_visible command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-desktop-icons-visible",
+          "markdownDescription": "Enables the set_desktop_icons_visible command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_desktop_icons_visible command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-desktop-icons-visible",
+          "markdownDescription": "Denies the set_desktop_icons_visible command without any pre-configured scope."
         },
         {
           "description": "Enables the set_interactive command without any pre-configured scope.",
@@ -451,10 +499,22 @@
           "markdownDescription": "Denies the unpin command without any pre-configured scope."
         },
         {
-          "description": "Default permissions for the plugin\n#### This default permission set includes:\n\n- `allow-attach`\n- `allow-detach`\n- `allow-reset`\n- `allow-pin`\n- `allow-unpin`\n- `allow-capabilities`\n- `allow-is-attached`\n- `allow-is-pinned`\n- `allow-set-interactive`\n- `allow-start-occlusion-monitor`\n- `allow-stop-occlusion-monitor`\n- `allow-set-wallpaper-image`\n- `allow-get-wallpaper-image`",
+          "description": "Enables the visibility command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-visibility",
+          "markdownDescription": "Enables the visibility command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the visibility command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-visibility",
+          "markdownDescription": "Denies the visibility command without any pre-configured scope."
+        },
+        {
+          "description": "Default permissions for the plugin\n#### This default permission set includes:\n\n- `allow-attach`\n- `allow-detach`\n- `allow-reset`\n- `allow-pin`\n- `allow-unpin`\n- `allow-capabilities`\n- `allow-is-attached`\n- `allow-is-pinned`\n- `allow-set-interactive`\n- `allow-start-occlusion-monitor`\n- `allow-stop-occlusion-monitor`\n- `allow-set-wallpaper-image`\n- `allow-get-wallpaper-image`\n- `allow-visibility`\n- `allow-desktop-icons-visible`\n- `allow-set-desktop-icons-visible`\n- `allow-repaint-desktop`\n- `allow-dump-desktop`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Default permissions for the plugin\n#### This default permission set includes:\n\n- `allow-attach`\n- `allow-detach`\n- `allow-reset`\n- `allow-pin`\n- `allow-unpin`\n- `allow-capabilities`\n- `allow-is-attached`\n- `allow-is-pinned`\n- `allow-set-interactive`\n- `allow-start-occlusion-monitor`\n- `allow-stop-occlusion-monitor`\n- `allow-set-wallpaper-image`\n- `allow-get-wallpaper-image`"
+          "markdownDescription": "Default permissions for the plugin\n#### This default permission set includes:\n\n- `allow-attach`\n- `allow-detach`\n- `allow-reset`\n- `allow-pin`\n- `allow-unpin`\n- `allow-capabilities`\n- `allow-is-attached`\n- `allow-is-pinned`\n- `allow-set-interactive`\n- `allow-start-occlusion-monitor`\n- `allow-stop-occlusion-monitor`\n- `allow-set-wallpaper-image`\n- `allow-get-wallpaper-image`\n- `allow-visibility`\n- `allow-desktop-icons-visible`\n- `allow-set-desktop-icons-visible`\n- `allow-repaint-desktop`\n- `allow-dump-desktop`"
         }
       ]
     }

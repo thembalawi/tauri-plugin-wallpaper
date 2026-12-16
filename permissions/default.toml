@@ -14,4 +14,9 @@ permissions = [
     "allow-stop-occlusion-monitor",
     "allow-set-wallpaper-image",
     "allow-get-wallpaper-image",
+    "allow-visibility",
+    "allow-desktop-icons-visible",
+    "allow-set-desktop-icons-visible",
+    "allow-repaint-desktop",
+    "allow-dump-desktop",
 ]

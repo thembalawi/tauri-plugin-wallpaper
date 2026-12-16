@@ -12,6 +12,11 @@ const COMMANDS: &[&str] = &[
     "stop_occlusion_monitor",
     "set_wallpaper_image",
     "get_wallpaper_image",
+    "visibility",
+    "desktop_icons_visible",
+    "set_desktop_icons_visible",
+    "repaint_desktop",
+    "dump_desktop",
 ];
 
 fn main() {

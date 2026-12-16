@@ -1,10 +1,10 @@
-# rust
-target/
-gen/schemas
-
-# node
 node_modules/
-
-# build
 dist/
 *.tsbuildinfo
+*.tgz
+pack/
+.claude/settings.local.json
+
+# Rust builds, and the schemas tauri-build writes into every app's gen/
+target/
+**/gen/schemas

@@ -1,0 +1,739 @@
+name: Release
+
+# Both packages exist since 4.1.0, so there is no first publish by hand: add the trusted publishers first
+# (.claude/skills/tauri-plugin-wallpaper-release).
+# No dependency code runs while a publish identity exists: publish-npm has no checkout and no install, and its
+# npm is the one bundled with the pinned Node; publish-crate builds nothing (`cargo package --list` and `cargo
+# publish --no-verify`).
+# as-wallpaper must be on crates.io at the exact version Cargo.toml names beside its path, or `cargo package`
+# refuses; build and check check the core out at its tag v<that version>, so they test what crates.io serves.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Cargo.toml
+      - package.json
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  CRATE: tauri-plugin-wallpaper
+  PACKAGE: tauri-plugin-wallpaper
+  PACKAGE_URL: tauri-plugin-wallpaper
+  TARBALL_STEM: tauri-plugin-wallpaper
+  CORE_REPOSITORY: thembalawi/as-wallpaper
+  # The declared rust-version; build and publish-crate use the same toolchain. Raise it with rust-version in
+  # Cargo.toml.
+  RUST_TOOLCHAIN: "1.93.0"
+  # crates.io asks every API client for a User-Agent that says who it is.
+  CRATES_AGENT: "tauri-plugin-wallpaper-release (github.com/thembalawi/tauri-plugin-wallpaper)"
+  # npm is used only in publish-npm. Trusted publishing needs npm 11.5.1+ and Node 22.14.0+; this Node bundles
+  # exactly NPM_VERSION.
+  NODE_VERSION: 26.15.0
+  NPM_VERSION: 11.21.3
+
+jobs:
+  version:
+    name: version
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.compare.outputs.version }}
+      core: ${{ steps.compare.outputs.core }}
+      crate: ${{ steps.compare.outputs.crate }}
+      npm: ${{ steps.compare.outputs.npm }}
+      release: ${{ steps.compare.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # cargo metadata needs the manifest, its build script (the manifest sets links) and the library
+          # root, not the sources behind them.
+          sparse-checkout: |
+            /Cargo.toml
+            /build.rs
+            /src/lib.rs
+            /package.json
+          sparse-checkout-cone-mode: false
+
+      - name: Compare Cargo.toml and package.json with crates.io, npm and GitHub
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          name=$(jq -r .name package.json)
+          version=$(jq -r .version package.json)
+          if [ "$name" != "$PACKAGE" ]; then
+            echo "::error::package.json name is '$name', expected '$PACKAGE'"
+            exit 1
+          fi
+          # --no-deps reads this manifest only: the core beside the repo is not needed.
+          crate_name=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].name')
+          crate_version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          if [ "$crate_name" != "$CRATE" ]; then
+            echo "::error::Cargo.toml name is '$crate_name', expected '$CRATE'"
+            exit 1
+          fi
+          if [ "$crate_version" != "$version" ]; then
+            echo "::error::package.json is at $version, Cargo.toml at $crate_version"
+            exit 1
+          fi
+          if ! [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::version '$version' is not a plain x.y.z release"
+            exit 1
+          fi
+
+          core_req=$(cargo metadata --no-deps --format-version 1 |
+            jq -r '[.packages[0].dependencies[] | select(.name == "as-wallpaper") | .req] | unique | join(" ")')
+          core=${core_req#^}
+          if ! [[ "$core" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Cargo.toml must give as-wallpaper an exact version = \"x.y.z\" beside its path, the core release to build on (tag v<version>); it reads '${core_req:-no version}'"
+            exit 1
+          fi
+
+          newer() {
+            local registry=$1 latest=$2 highest
+            [ -z "$latest" ] && return 0
+            highest=$(printf '%s\n%s\n' "$latest" "$version" | sort -V | tail -1)
+            if [ "$highest" != "$version" ] || [ "$latest" = "$version" ]; then
+              echo "::error::$version is not newer than latest $latest on $registry"
+              exit 1
+            fi
+          }
+
+          # npm: 200 lists the published versions; anything else stops the run (the package exists, so a 404
+          # means a wrong name).
+          packument="$RUNNER_TEMP/packument.json"
+          code=$(curl -sS --retry 3 --retry-all-errors -o "$packument" -w '%{http_code}' \
+            -H 'Accept: application/vnd.npm.install-v1+json' \
+            "https://registry.npmjs.org/$PACKAGE_URL")
+          if [ "$code" != 200 ]; then
+            echo "::error::registry.npmjs.org answered HTTP $code for $PACKAGE"
+            exit 1
+          fi
+          npm=true
+          if [ "$(jq --arg v "$version" '.versions | has($v)' "$packument")" = true ]; then
+            npm=false
+          else
+            newer npm "$(jq -r '."dist-tags".latest // ""' "$packument")"
+          fi
+
+          crate_json="$RUNNER_TEMP/crate.json"
+          code=$(curl -sS --retry 3 --retry-all-errors -o "$crate_json" -w '%{http_code}' \
+            -A "$CRATES_AGENT" "https://crates.io/api/v1/crates/$CRATE")
+          if [ "$code" != 200 ]; then
+            echo "::error::crates.io answered HTTP $code for $CRATE"
+            exit 1
+          fi
+          code=$(curl -sS --retry 3 --retry-all-errors -o /dev/null -w '%{http_code}' \
+            -A "$CRATES_AGENT" "https://crates.io/api/v1/crates/$CRATE/$version")
+          case "$code" in
+            200) crate=false ;;
+            404)
+              crate=true
+              newer crates.io "$(jq -r '.crate.max_stable_version // ""' "$crate_json")"
+              ;;
+            *)
+              echo "::error::crates.io answered HTTP $code for $CRATE $version"
+              exit 1
+              ;;
+          esac
+
+          code=$(curl -sS --retry 3 --retry-all-errors -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/v$version")
+          case "$code" in
+            200) release=false ;;
+            404) release=true ;;
+            *)
+              echo "::error::GitHub answered HTTP $code for the v$version release"
+              exit 1
+              ;;
+          esac
+
+          {
+            echo "version=$version"
+            echo "core=$core"
+            echo "crate=$crate"
+            echo "npm=$npm"
+            echo "release=$release"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### $PACKAGE $version"
+            echo ""
+            echo "- as-wallpaper: built and tested at its tag v$core."
+            if [ "$crate" = true ]; then
+              echo "- crates.io: not published yet, publish after approval."
+            else
+              echo "- crates.io: already published, no approval asked."
+            fi
+            if [ "$npm" = true ]; then
+              echo "- npm: not published yet, publish after approval."
+            else
+              echo "- npm: already published, no approval asked."
+            fi
+            if [ "$release" = true ]; then
+              echo "- GitHub Release v$version is missing."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: build
+    needs: version
+    if: needs.version.outputs.crate == 'true' || needs.version.outputs.npm == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    outputs:
+      head: ${{ steps.pin.outputs.head }}
+      core: ${{ steps.pin.outputs.core }}
+      tarball: ${{ steps.inspect.outputs.tarball }}
+      npm-sha256: ${{ steps.inspect.outputs.npm-sha256 }}
+      list-sha256: ${{ steps.inspect.outputs.list-sha256 }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: tauri-plugin-wallpaper
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tauri-plugin-wallpaper
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.CORE_REPOSITORY }}
+          ref: v${{ needs.version.outputs.core }}
+          path: as-wallpaper
+          persist-credentials: false
+
+      - name: Record the commits
+        id: pin
+        run: |
+          set -euo pipefail
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "core=$(git -C ../as-wallpaper rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Changelog has this version
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          if ! awk -v ver="$VERSION" '$1 == "##" && $2 == ver { found = 1 } END { exit !found }' CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## $VERSION - <date>' section"
+            exit 1
+          fi
+
+      # publish-crate installs the same pinned version; rustfmt runs on stable.
+      - name: Rust toolchain
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal -c clippy
+          rustup toolchain install stable --profile minimal -c rustfmt
+          rustup default "$RUST_TOOLCHAIN"
+          rustc --version
+          cargo --version
+        timeout-minutes: 10
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: latest
+          no-cache: true
+
+      - name: Install
+        run: bun install --frozen-lockfile
+        timeout-minutes: 5
+
+      - name: Check
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: |
+          set -euo pipefail
+          # rustfmt output can differ between releases; stable is the reference.
+          cargo +stable fmt --all --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+          cargo doc --no-deps
+          (cd examples/demo/src-tauri && cargo +stable fmt --check && cargo clippy -- -D warnings)
+          (cd examples/docs && cargo +stable fmt --check && cargo clippy -- -D warnings)
+          bun run typecheck
+          bun run lint
+          bun test
+          (cd examples/demo && bun install --frozen-lockfile && bunx --bun tsc --noEmit && bun run build)
+        timeout-minutes: 30
+
+      - name: Build
+        run: bun run build
+        timeout-minutes: 2
+
+      - name: Package the crate
+        run: cargo package --locked
+        timeout-minutes: 15
+
+      - name: Pack the npm package
+        run: bun pm pack --destination target/npm
+        timeout-minutes: 2
+
+      - name: Inspect both packages
+        id: inspect
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          # One separator and order on every runner.
+          list_sha256=$(cargo package --list --locked | tr -d '\r' | tr '\\' '/' | sort | sha256sum | cut -d' ' -f1)
+          crate_file="$CRATE-$VERSION.crate"
+          if [ ! -f "target/package/$crate_file" ]; then
+            echo "::error::expected target/package/$crate_file"
+            exit 1
+          fi
+          crate_sha256=$(sha256sum "target/package/$crate_file" | cut -d' ' -f1)
+
+          # Relative names: GNU tar reads a drive letter as a remote host.
+          cd target/npm
+          tarball="$TARBALL_STEM-$VERSION.tgz"
+          count=$(find . -type f | wc -l)
+          if [ ! -f "$tarball" ] || [ "$count" != 1 ]; then
+            echo "::error::expected exactly $tarball in target/npm"
+            exit 1
+          fi
+          manifest=$(tar -xzOf "$tarball" package/package.json)
+          if [ "$(jq -r .name <<<"$manifest")" != "$PACKAGE" ] || [ "$(jq -r .version <<<"$manifest")" != "$VERSION" ]; then
+            echo "::error::the tarball's package.json is not $PACKAGE@$VERSION"
+            exit 1
+          fi
+          bun ../../scripts/check-pack.ts "$tarball"
+          npm_sha256=$(sha256sum "$tarball" | cut -d' ' -f1)
+
+          {
+            echo "tarball=$tarball"
+            echo "npm-sha256=$npm_sha256"
+            echo "list-sha256=$list_sha256"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### $tarball"
+            echo ""
+            echo "sha256 \`$npm_sha256\`"
+            echo ""
+            echo '```txt'
+            tar -tzvf "$tarball"
+            echo '```'
+            echo ""
+            echo "### $crate_file"
+            echo ""
+            echo "sha256 \`$crate_sha256\`, file list sha256 \`$list_sha256\`"
+            echo ""
+            echo '```txt'
+            (cd ../.. && cargo package --list --locked | tr -d '\r' | tr '\\' '/' | sort)
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          tar -tzvf "$tarball"
+
+      - name: Use the packed package
+        env:
+          TARBALL: ${{ steps.inspect.outputs.tarball }}
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          # A drive-letter path with forward slashes, as bun add file: reads it.
+          tarball=$(cygpath -m "$PWD/target/npm/$TARBALL")
+          mkdir -p "$RUNNER_TEMP/scratch"
+          cd "$RUNNER_TEMP/scratch"
+          printf '{ "name": "scratch", "private": true }\n' > package.json
+          bun add "file:$tarball"
+          bun add -d typescript@6.0.3
+          printf '%s\n' \
+            'import wallpaper, { attach, capabilities, WallpaperEvent } from "tauri-plugin-wallpaper";' \
+            'if (typeof attach !== "function" || typeof capabilities !== "function" || typeof wallpaper.attach !== "function" || WallpaperEvent.Lost !== "wallpaper://lost") {' \
+            '  throw new Error("the packed package is broken");' \
+            '}' \
+            'console.log("import works");' > smoke.ts
+          bun smoke.ts | grep "import works"
+          printf '%s\n' \
+            'import { attach, type Capabilities } from "tauri-plugin-wallpaper";' \
+            'export const caps: Promise<Capabilities> = import("tauri-plugin-wallpaper").then((m) => m.capabilities());' \
+            '// @ts-expect-error: windowLabel is a string' \
+            'export const wrong = attach({ windowLabel: 1 });' > types.ts
+          bunx --bun tsc --noEmit --strict --module esnext --moduleResolution bundler --target esnext --lib esnext,dom types.ts
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm
+          path: tauri-plugin-wallpaper/target/npm/${{ steps.inspect.outputs.tarball }}
+          if-no-files-found: error
+          retention-days: 7
+
+  # The plugin compiles different code on Linux and macOS, so CI's Rust checks for those runners run here too,
+  # on the toolchain build uses. Nothing is packaged here: the crate and the tarball are the same files on
+  # every runner.
+  check:
+    name: check (${{ matrix.os }})
+    needs: version
+    if: needs.version.outputs.crate == 'true' || needs.version.outputs.npm == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: tauri-plugin-wallpaper
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tauri-plugin-wallpaper
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.CORE_REPOSITORY }}
+          ref: v${{ needs.version.outputs.core }}
+          path: as-wallpaper
+          persist-credentials: false
+
+      - name: Install Tauri's Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb xauth
+        timeout-minutes: 10
+
+      - name: Rust toolchain
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal -c clippy
+          rustup default "$RUST_TOOLCHAIN"
+          rustc --version
+          cargo --version
+        timeout-minutes: 10
+
+      - name: Check
+        if: runner.os == 'macOS'
+        run: cargo check --all-targets
+        timeout-minutes: 15
+
+      - name: Clippy and test
+        run: |
+          set -euo pipefail
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+        timeout-minutes: 30
+
+      - name: Input test
+        if: runner.os == 'Linux'
+        env:
+          TAURI_PLUGIN_WALLPAPER_LAB: "1"
+          GDK_BACKEND: x11
+          DBUS_SESSION_BUS_ADDRESS: "disabled:"
+          GTK_A11Y: none
+        run: |
+          set -euo pipefail
+          for scale in 1 2; do
+            echo "== GDK_SCALE=$scale"
+            GDK_SCALE="$scale" xvfb-run -a -s "-screen 0 3840x2160x24" \
+              cargo test --lib gtk::lab -- --ignored --test-threads=1
+          done
+        timeout-minutes: 15
+
+  publish-npm:
+    name: publish-npm
+    needs: [version, build, check]
+    if: needs.version.outputs.npm == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/${{ env.PACKAGE }}/v/${{ needs.version.outputs.version }}
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm
+          path: ${{ runner.temp }}/package
+
+      # No registry-url: setup-node would write an .npmrc that points npm at a token.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - name: npm is the pinned version
+        run: |
+          set -euo pipefail
+          actual=$(npm --version)
+          echo "node $(node --version), npm $actual"
+          if [ "$actual" != "$NPM_VERSION" ]; then
+            echo "::error::npm is $actual, expected $NPM_VERSION (bundled with Node $NODE_VERSION)"
+            exit 1
+          fi
+          if [ "$(printf '%s\n%s\n' 11.5.1 "$actual" | sort -V | head -1)" != 11.5.1 ]; then
+            echo "::error::npm $actual is too old for trusted publishing (needs 11.5.1 or newer)"
+            exit 1
+          fi
+
+      - name: The tarball is the one build inspected
+        env:
+          TARBALL: ${{ needs.build.outputs.tarball }}
+          EXPECTED: ${{ needs.build.outputs.npm-sha256 }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          path="$RUNNER_TEMP/package/$TARBALL"
+          if [ "$TARBALL" != "$TARBALL_STEM-$VERSION.tgz" ] || [ ! -f "$path" ]; then
+            echo "::error::expected $TARBALL_STEM-$VERSION.tgz from the build job"
+            exit 1
+          fi
+          actual=$(sha256sum "$path" | cut -d' ' -f1)
+          if [ "$actual" != "$EXPECTED" ]; then
+            echo "::error::$TARBALL sha256 $actual does not match the inspected $EXPECTED"
+            exit 1
+          fi
+          echo "$TARBALL sha256 $actual matches"
+
+      - name: Publish
+        # A tarball publish runs no lifecycle scripts; --ignore-scripts makes that explicit. A version already
+        # on npm is skipped.
+        env:
+          TARBALL: ${{ needs.build.outputs.tarball }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/package"
+          packument="$RUNNER_TEMP/packument.json"
+          code=$(curl -sS --retry 3 --retry-all-errors -o "$packument" -w '%{http_code}' \
+            -H 'Accept: application/vnd.npm.install-v1+json' \
+            "https://registry.npmjs.org/$PACKAGE_URL")
+          if [ "$code" != 200 ]; then
+            echo "::error::registry.npmjs.org answered HTTP $code for $PACKAGE"
+            exit 1
+          fi
+          if [ "$(jq --arg v "$VERSION" '.versions | has($v)' "$packument")" = true ]; then
+            echo "$PACKAGE@$VERSION is already on npm: skipped"
+            echo "- $PACKAGE@$VERSION: already on npm, skipped." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! npm publish "./$TARBALL" --access public --provenance --ignore-scripts; then
+            echo "::error title=npm publish failed::ENEEDAUTH, E403 or E404 here usually means npm did not accept this run as a trusted publisher. On npmjs.com, $PACKAGE, Settings, Trusted publishing: GitHub Actions, user thembalawi, repository tauri-plugin-wallpaper, workflow release.yml, environment npm, with npm publish allowed."
+            exit 1
+          fi
+          echo "- $PACKAGE@$VERSION: published." >> "$GITHUB_STEP_SUMMARY"
+
+  publish-crate:
+    name: publish-crate
+    needs: [version, build, check]
+    if: needs.version.outputs.crate == 'true'
+    # The same runner as build, so the package file list compares as built.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    environment:
+      name: crates-io
+      url: https://crates.io/crates/${{ env.CRATE }}/${{ needs.version.outputs.version }}
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+        working-directory: tauri-plugin-wallpaper
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.build.outputs.head }}
+          path: tauri-plugin-wallpaper
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.CORE_REPOSITORY }}
+          ref: ${{ needs.build.outputs.core }}
+          path: as-wallpaper
+          persist-credentials: false
+
+      - name: Rust toolchain is the pinned version
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+          actual=$(rustc --version)
+          echo "$actual, $(cargo --version)"
+          if [[ "$actual" != "rustc $RUST_TOOLCHAIN "* ]]; then
+            echo "::error::rustc is '$actual', expected $RUST_TOOLCHAIN"
+            exit 1
+          fi
+        timeout-minutes: 10
+
+      - name: The crate is the one build inspected
+        env:
+          HEAD: ${{ needs.build.outputs.head }}
+          CORE: ${{ needs.build.outputs.core }}
+          EXPECTED: ${{ needs.build.outputs.list-sha256 }}
+        run: |
+          set -euo pipefail
+          if [ "$(git rev-parse HEAD)" != "$HEAD" ] || [ "$(git -C ../as-wallpaper rev-parse HEAD)" != "$CORE" ]; then
+            echo "::error::the checkout is not the commit pair build packaged ($HEAD, core $CORE)"
+            exit 1
+          fi
+          actual=$(cargo package --list --locked | tr -d '\r' | tr '\\' '/' | sort | sha256sum | cut -d' ' -f1)
+          if [ -z "$EXPECTED" ] || [ "$actual" != "$EXPECTED" ]; then
+            echo "::error::the package file list sha256 $actual does not match the inspected '$EXPECTED'"
+            exit 1
+          fi
+          echo "commit $HEAD, core $CORE, file list sha256 $actual match"
+
+      - name: Already on crates.io
+        id: registry
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          code=$(curl -sS --retry 3 --retry-all-errors -o /dev/null -w '%{http_code}' \
+            -A "$CRATES_AGENT" "https://crates.io/api/v1/crates/$CRATE/$VERSION")
+          case "$code" in
+            200)
+              echo "$CRATE $VERSION is already on crates.io: skipped"
+              echo "- $CRATE $VERSION: already on crates.io, skipped." >> "$GITHUB_STEP_SUMMARY"
+              echo "published=true" >> "$GITHUB_OUTPUT"
+              ;;
+            404) echo "published=false" >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "::error::crates.io answered HTTP $code for $CRATE $VERSION"
+              exit 1
+              ;;
+          esac
+
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        if: steps.registry.outputs.published == 'false'
+        id: auth
+
+      - name: Publish
+        if: steps.registry.outputs.published == 'false'
+        # --no-verify: build already built the packaged crate; nothing is compiled while the token exists.
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          if ! cargo publish --locked --no-verify; then
+            echo "::error title=cargo publish failed::An authentication error here usually means crates.io did not accept this run as a trusted publisher. On crates.io, $CRATE, Settings, Trusted Publishing: GitHub, owner thembalawi, repository tauri-plugin-wallpaper, workflow release.yml, environment crates-io."
+            exit 1
+          fi
+          echo "- $CRATE $VERSION: published." >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: release
+    needs: [version, publish-npm, publish-crate]
+    # Never after a failed or cancelled publish.
+    if: >-
+      always() &&
+      needs.version.result == 'success' &&
+      needs.version.outputs.release == 'true' &&
+      (needs.publish-npm.result == 'success' ||
+       (needs.version.outputs.npm == 'false' && needs.publish-npm.result == 'skipped')) &&
+      (needs.publish-crate.result == 'success' ||
+       (needs.version.outputs.crate == 'false' && needs.publish-crate.result == 'skipped'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Find the published commit
+        id: target
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PUBLISHED_HERE: ${{ needs.publish-npm.result == 'success' || needs.publish-crate.result == 'success' }}
+        run: |
+          set -euo pipefail
+          if [ "$PUBLISHED_HERE" = true ]; then
+            echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Published by an earlier run: tag the commit the npm provenance names, not whatever main is now.
+          attestations="$RUNNER_TEMP/attestations.json"
+          code=$(curl -sS --retry 3 --retry-all-errors -o "$attestations" -w '%{http_code}' \
+            "https://registry.npmjs.org/-/npm/v1/attestations/$PACKAGE_URL@$VERSION")
+          case "$code" in
+            200)
+              statement=$(jq -r '.attestations[] | select(.predicateType == "https://slsa.dev/provenance/v1") | .bundle.dsseEnvelope.payload' "$attestations" | base64 -d)
+              repo=$(jq -r '.predicate.buildDefinition.externalParameters.workflow.repository' <<<"$statement")
+              sha=$(jq -r '.predicate.buildDefinition.resolvedDependencies[0].digest.gitCommit' <<<"$statement")
+              if [ "$repo" != "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" ] || ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+                echo "::error::the provenance of $PACKAGE@$VERSION names $repo at '$sha', not this repository"
+                exit 1
+              fi
+              ;;
+            404)
+              # A version published by hand has no provenance, so no commit is known: never guess, tag it by
+              # hand.
+              echo "::warning::$PACKAGE@$VERSION has no provenance, so no commit to tag: tag v$VERSION by hand (.claude/skills/tauri-plugin-wallpaper-release)"
+              {
+                echo "### v$VERSION not tagged"
+                echo ""
+                echo "$PACKAGE@$VERSION has no provenance. Tag it by hand at the commit it was packed from."
+              } >> "$GITHUB_STEP_SUMMARY"
+              echo "sha=" >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
+            *)
+              echo "::error::registry.npmjs.org answered HTTP $code for the attestations"
+              exit 1
+              ;;
+          esac
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.target.outputs.sha != ''
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          persist-credentials: false
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
+
+      - name: Tag and create the GitHub Release
+        if: steps.target.outputs.sha != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+          TARGET: ${{ steps.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists"
+            exit 0
+          fi
+          notes="$RUNNER_TEMP/notes.md"
+          awk -v ver="$VERSION" '
+            $1 == "##" && $2 == ver { on = 1; next }
+            on && $1 == "##" { exit }
+            on { print }
+          ' CHANGELOG.md > "$notes"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "::error::CHANGELOG.md at $TARGET has no notes under '## $VERSION'"
+            exit 1
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$TARGET" \
+            --title "$tag" --notes-file "$notes"
+          {
+            echo "### Released $tag"
+            echo ""
+            echo "Tag \`$tag\` at \`$TARGET\`, notes from CHANGELOG.md."
+          } >> "$GITHUB_STEP_SUMMARY"

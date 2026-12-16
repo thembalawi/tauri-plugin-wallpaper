@@ -1,51 +1,222 @@
 name: CI
 
+
 on:
   push:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   rust:
-    name: Rust (${{ matrix.os }})
+    name: Rust (${{ matrix.os }}, ${{ matrix.toolchain }})
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        # ubuntu-24.04: the release Tauri's Linux package list is written for.
+        os: [windows-latest, macos-latest, ubuntu-24.04]
+        toolchain: ["1.93.0", "stable"]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: tauri-plugin-wallpaper
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tauri-plugin-wallpaper
+          persist-credentials: false
 
-      - name: Install GTK dev libraries
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: thembalawi/as-wallpaper
+          path: as-wallpaper
+          persist-credentials: false
+
+      - name: Install Tauri's Linux libraries
         if: runner.os == 'Linux'
         run: |
+          set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb xauth
+        timeout-minutes: 10
 
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Rust toolchain
+        env:
+          TOOLCHAIN: ${{ matrix.toolchain }}
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$TOOLCHAIN" --profile minimal -c rustfmt,clippy
+          rustup default "$TOOLCHAIN"
+          rustc --version
+        timeout-minutes: 10
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          components: clippy
+          workspaces: |
+            tauri-plugin-wallpaper
+            tauri-plugin-wallpaper/examples/demo/src-tauri
+            tauri-plugin-wallpaper/examples/docs
 
-      - uses: Swatinem/rust-cache@v2
+      # rustfmt output can differ between releases; stable is the reference.
+      - name: Format
+        if: matrix.toolchain == 'stable'
+        run: cargo fmt --all --check
+        timeout-minutes: 2
+
+      - name: Check
+        if: runner.os == 'macOS'
+        run: cargo check --all-targets
+        timeout-minutes: 15
 
       - name: Clippy
         run: cargo clippy --all-targets -- -D warnings
+        timeout-minutes: 15
 
       - name: Test
         run: cargo test
+        timeout-minutes: 15
+
+      # The screen fits the test's 800x600 window at GDK scale 2.
+      - name: Input test
+        if: runner.os == 'Linux'
+        env:
+          TAURI_PLUGIN_WALLPAPER_LAB: "1"
+          GDK_BACKEND: x11
+          DBUS_SESSION_BUS_ADDRESS: "disabled:"
+          GTK_A11Y: none
+        run: |
+          set -euo pipefail
+          for scale in 1 2; do
+            echo "== GDK_SCALE=$scale"
+            GDK_SCALE="$scale" xvfb-run -a -s "-screen 0 3840x2160x24" \
+              cargo test --lib gtk::lab -- --ignored --test-threads=1
+          done
+        timeout-minutes: 15
+
+      # docs.rs builds the Windows target by default (Cargo.toml metadata).
+      - name: Docs
+        if: runner.os == 'Windows'
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --no-deps
+        timeout-minutes: 10
+
+      - name: Example app
+        if: runner.os == 'Windows'
+        working-directory: tauri-plugin-wallpaper/examples/demo/src-tauri
+        run: |
+          set -euo pipefail
+          if [ "$TOOLCHAIN" = stable ]; then
+            cargo fmt --check
+          fi
+          cargo clippy -- -D warnings
+        env:
+          TOOLCHAIN: ${{ matrix.toolchain }}
+        timeout-minutes: 20
+
+      - name: Docs samples
+        if: runner.os == 'Windows'
+        working-directory: tauri-plugin-wallpaper/examples/docs
+        run: |
+          set -euo pipefail
+          if [ "$TOOLCHAIN" = stable ]; then
+            cargo fmt --check
+          fi
+          cargo clippy -- -D warnings
+        env:
+          TOOLCHAIN: ${{ matrix.toolchain }}
+        timeout-minutes: 20
 
   typescript:
     name: TypeScript
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
-          cache: npm
+          persist-credentials: false
 
-      - run: npm ci
-      - run: npm run build
-      - run: npm run check
-      - run: npm test
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: latest
+
+      - name: Install
+        run: bun install --frozen-lockfile
+        timeout-minutes: 5
+
+      - name: Typecheck
+        run: bun run typecheck
+        timeout-minutes: 2
+
+      - name: Lint
+        run: bun run lint
+        timeout-minutes: 2
+
+      - name: Test
+        run: bun test
+        timeout-minutes: 2
+
+      - name: Build
+        run: bun run build
+        timeout-minutes: 2
+
+      - name: Pack, inspect, and use the packed package
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          bun pm pack --destination pack
+          tarball="$GITHUB_WORKSPACE/pack/$(cd pack && ls tauri-plugin-wallpaper-*.tgz)"
+          bun scripts/check-pack.ts "$tarball"
+          mkdir -p "$RUNNER_TEMP/scratch"
+          cd "$RUNNER_TEMP/scratch"
+          printf '{ "name": "scratch", "private": true }\n' > package.json
+          bun add "file:$tarball"
+          bun add -d typescript@6.0.3
+          printf '%s\n' \
+            'import wallpaper, { attach, capabilities, WallpaperEvent } from "tauri-plugin-wallpaper";' \
+            'if (typeof attach !== "function" || typeof capabilities !== "function" || typeof wallpaper.attach !== "function" || WallpaperEvent.Lost !== "wallpaper://lost") {' \
+            '  throw new Error("the packed package is broken");' \
+            '}' \
+            'console.log("import works");' > smoke.ts
+          bun smoke.ts | grep "import works"
+          printf '%s\n' \
+            'import { attach, type Capabilities } from "tauri-plugin-wallpaper";' \
+            'export const caps: Promise<Capabilities> = import("tauri-plugin-wallpaper").then((m) => m.capabilities());' \
+            '// @ts-expect-error: windowLabel is a string' \
+            'export const wrong = attach({ windowLabel: 1 });' > types.ts
+          bunx --bun tsc --noEmit --strict --module esnext --moduleResolution bundler --target esnext --lib esnext,dom types.ts
+
+      - name: Example app frontend
+        working-directory: examples/demo
+        run: |
+          set -euo pipefail
+          bun install --frozen-lockfile
+          bunx --bun tsc --noEmit
+          bun run build
+        timeout-minutes: 5
+
+  # The one required check (protect-main): green only when every job passed.
+  ci:
+    if: always()
+    needs: [rust, typescript]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every job passed
+        env:
+          RUST: ${{ needs.rust.result }}
+          TS: ${{ needs.typescript.result }}
+        run: |
+          echo "rust: $RUST"
+          echo "typescript: $TS"
+          test "$RUST" = success
+          test "$TS" = success

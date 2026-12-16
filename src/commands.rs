@@ -81,3 +81,31 @@ pub(crate) async fn set_wallpaper_image<R: Runtime>(
 pub(crate) async fn get_wallpaper_image<R: Runtime>(app: AppHandle<R>) -> Result<String> {
     app.wallpaper().get_wallpaper_image()
 }
+
+#[command]
+pub(crate) async fn visibility<R: Runtime>(app: AppHandle<R>) -> Result<Vec<MonitorVisibility>> {
+    app.wallpaper().visibility()
+}
+
+#[command]
+pub(crate) async fn desktop_icons_visible<R: Runtime>(app: AppHandle<R>) -> Result<bool> {
+    app.wallpaper().desktop_icons_visible()
+}
+
+#[command]
+pub(crate) async fn set_desktop_icons_visible<R: Runtime>(
+    app: AppHandle<R>,
+    payload: DesktopIconsRequest,
+) -> Result<()> {
+    app.wallpaper().set_desktop_icons_visible(payload.visible)
+}
+
+#[command]
+pub(crate) async fn repaint_desktop<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    app.wallpaper().repaint_desktop()
+}
+
+#[command]
+pub(crate) async fn dump_desktop<R: Runtime>(app: AppHandle<R>) -> Result<String> {
+    app.wallpaper().dump_desktop()
+}

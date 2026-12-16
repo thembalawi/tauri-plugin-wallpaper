@@ -1,59 +1,61 @@
 [package]
 name = "tauri-plugin-wallpaper"
-version = "4.1.0"
-authors = ["Meslzy"]
+version = "5.0.0"
+authors = ["mbalawi (https://mbalawi.com)"]
 description = "A Tauri plugin to set your window as wallpaper behind desktop icons"
-repository = "https://github.com/meslzy/tauri-plugin-wallpaper"
-homepage = "https://github.com/meslzy/tauri-plugin-wallpaper"
+repository = "https://github.com/thembalawi/tauri-plugin-wallpaper"
+homepage = "https://mbalawi.com/tauri-plugin-wallpaper"
 documentation = "https://docs.rs/tauri-plugin-wallpaper"
 edition = "2021"
 rust-version = "1.93.0"
-readme = "readme.md"
-include = ["/permissions", "/src", "/build.rs", "/Cargo.toml", "/readme.md"]
+readme = "README.md"
+keywords = ["tauri", "tauri-plugin", "wallpaper", "desktop", "live-wallpaper"]
+categories = ["gui"]
+include = ["/permissions", "/src", "/build.rs", "/Cargo.toml", "/README.md", "/LICENSE"]
 links = "tauri-plugin-wallpaper"
 license = "MIT"
 
-[package.metadata.platforms.support]
-windows = { level = "full", notes = "WorkerW wallpaper layer, pin via WNDPROC subclass" }
-macos = { level = "full", notes = "Desktop window level for wallpaper, floating level for pin (except reset)" }
-linux = { level = "partial", notes = "X11 only via window type hints; Wayland returns Unsupported" }
-android = { level = "none", notes = "No desktop window layer" }
-ios = { level = "none", notes = "No desktop window layer" }
+[package.metadata.docs.rs]
+default-target = "x86_64-pc-windows-msvc"
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-apple-darwin"]
 
 [dependencies]
-tauri = { version = "^2.12", default-features = false }
-serde = "^1.0.229"
-thiserror = "^2.0.20"
+tauri = { version = "2.13", default-features = false }
+serde = "1.0.229"
+thiserror = "2.0.20"
+as-wallpaper = { version = "1.0.0", path = "../as-wallpaper" }
+# Tauri does not re-export raw-window-handle; the version is the one Tauri uses.
+raw-window-handle = "0.6"
 
-# The `wallpaper` crate only supports desktop platforms.
 [target."cfg(any(target_os = \"windows\", target_os = \"macos\", target_os = \"linux\"))".dependencies]
-wallpaper = "^3.2"
+wallpaper = "3.2"
 
-# Must track the `windows` version used by tauri (via tao/wry) so HWND types match.
-[target."cfg(target_os = \"windows\")".dependencies.windows]
-version = "^0.62"
-features = [
-    "Win32_Foundation",
-    "Win32_UI_WindowsAndMessaging",
-    "Win32_Graphics_Dwm",
-    "Win32_Graphics_Gdi",
-    "Win32_UI_Input",
-    "Win32_UI_Input_KeyboardAndMouse",
-    "Win32_UI_Shell",
-    "Win32_Devices_HumanInterfaceDevice",
-    "Win32_System_LibraryLoader",
-]
+# Input reaches WebView2 and WebKitGTK through `with_webview`, which needs Tauri's `wry` feature. Not on
+# macOS: `appkit.rs` finds the WKWebView under `ns_view()` and never needs `with_webview`, and `wry` there
+# brings objc2's `exception` feature, whose build needs an Apple C compiler.
+[target."cfg(any(target_os = \"windows\", target_os = \"linux\"))".dependencies]
+tauri = { version = "2.13", default-features = false, features = ["wry"] }
 
-[target."cfg(target_os = \"macos\")".dependencies]
-objc2 = "^0.6"
+# `windows-core` and `webview2-com` must match the versions tauri's wry uses.
+[target."cfg(target_os = \"windows\")".dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
+serde_json = "1.0"
 
+# The versions are the ones tauri's wry uses, so `with_webview` hands over the same `WebView` type.
 [target."cfg(target_os = \"linux\")".dependencies]
-gtk = "^0.18"
-gdk = "^0.18"
+gtk = "0.19"
+webkit2gtk = "3"
+
+# The objc2 versions tao and wry use.
+[target."cfg(target_os = \"macos\")".dependencies]
+objc2 = "0.6.4"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSGeometry", "NSProcessInfo", "NSString", "objc2-core-foundation"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSEvent", "NSGraphicsContext", "NSResponder", "NSScreen", "NSView", "NSWindow", "objc2-core-foundation"] }
 
 [build-dependencies]
-tauri-plugin = { version = "^2.6.3", features = ["build"] }
+tauri-plugin = { version = "2.8.1", features = ["build"] }
 
 [dev-dependencies]
-tauri = { version = "^2.12", default-features = false, features = ["test"] }
-serde_json = "^1.0"
+tauri = { version = "2.13", default-features = false, features = ["test"] }
+serde_json = "1.0"

@@ -1,0 +1,21 @@
+# App crate for the Rust samples: `generate_context!()` and the capability check need an app's tauri.conf.json
+# and tauri-build, which the plugin crate does not have.
+[package]
+name = "tauri-plugin-wallpaper-docs"
+version = "0.0.0"
+description = "The Rust samples of the tauri-plugin-wallpaper docs"
+edition = "2021"
+rust-version = "1.93.0"
+publish = false
+autobins = false
+
+[[bin]]
+name = "rust-setup"
+path = "rust-setup.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", default-features = false, features = [] }
+
+[dependencies]
+tauri = { version = "2.13.1", features = [] }
+tauri-plugin-wallpaper = { path = "../.." }

@@ -1,44 +1,53 @@
 {
 	"name": "tauri-plugin-wallpaper",
+	"version": "5.0.0",
 	"description": "A Tauri plugin to set your window as wallpaper behind desktop icons",
-	"version": "4.1.0",
-	"author": {
-		"name": "meslzy",
-		"email": "i@meslzy.com",
-		"url": "https://meslzy.com/"
-	},
-	"repository": "github:meslzy/tauri-plugin-wallpaper",
-	"bugs": "https://github.com/meslzy/tauri-plugin-wallpaper/issues",
-	"homepage": "https://github.com/meslzy/tauri-plugin-wallpaper#readme",
-	"main": "dist/main.mjs",
-	"types": "dist/main.d.mts",
 	"type": "module",
-	"scripts": {
-		"dev": "tsdown --watch",
-		"build": "tsdown",
-		"check": "biome check",
-		"check:fix": "biome check --write --unsafe",
-		"test": "vitest run",
-		"prepublishOnly": "npm run build && npm run check && npm run test"
+	"license": "MIT",
+	"author": "mbalawi (https://mbalawi.com)",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/thembalawi/tauri-plugin-wallpaper.git"
 	},
-	"devDependencies": {
-		"@biomejs/biome": "2.5.11",
-		"@meslzy/tsconfig": "^0.2.9",
-		"@tauri-apps/api": "2.11.1",
-		"tsdown": "0.22.14",
-		"typescript": "5.9.3",
-		"vitest": "4.1.11"
+	"bugs": {
+		"url": "https://github.com/thembalawi/tauri-plugin-wallpaper/issues"
 	},
-	"peerDependencies": {
-		"@tauri-apps/api": "^2.11.1"
+	"homepage": "https://mbalawi.com/tauri-plugin-wallpaper",
+	"exports": {
+		".": {
+			"types": "./dist/main.d.ts",
+			"default": "./dist/main.js"
+		},
+		"./reference.json": "./dist/reference.json",
+		"./package.json": "./package.json"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"skills"
 	],
+	"peerDependencies": {
+		"@tauri-apps/api": "^2.13.0"
+	},
 	"keywords": [
-		"meslzy",
+		"tauri",
 		"tauri-plugin",
-		"wallpaper"
+		"wallpaper",
+		"desktop",
+		"live-wallpaper"
 	],
-	"license": "mit"
+	"scripts": {
+		"test": "bun test",
+		"typecheck": "bunx --bun tsc --noEmit && bunx --bun tsc --noEmit -p examples/docs",
+		"lint": "bunx --bun biome check .",
+		"fix": "bunx --bun biome check --write .",
+		"build": "bun scripts/build.ts && bun scripts/reference.ts",
+		"skill": "bun scripts/skill.ts",
+		"prepublishOnly": "bun run build"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.5.10",
+		"@tauri-apps/api": "2.13.0",
+		"@types/bun": "1.4.5",
+		"typescript": "6.0.3"
+	}
 }

@@ -1,7 +1,6 @@
 use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime};
 use tauri_plugin_wallpaper::{
-    AttachRequest, DetachRequest, Error, InteractiveRequest, PinRequest, UnpinRequest,
-    WallpaperExt,
+    AttachRequest, DetachRequest, Error, InteractiveRequest, PinRequest, UnpinRequest, WallpaperExt,
 };
 
 fn create_app() -> tauri::App<MockRuntime> {
@@ -53,15 +52,13 @@ fn capabilities_reports_current_platform() {
 
     #[cfg(target_os = "windows")]
     {
-        assert!(capabilities.attach);
-        assert!(capabilities.detach);
-        assert!(capabilities.reset);
         assert!(capabilities.pin);
         assert!(capabilities.unpin);
-        assert!(capabilities.input_forwarding);
-        assert!(capabilities.interactive);
         assert!(capabilities.occlusion);
         assert!(capabilities.wallpaper_image);
+        assert_eq!(capabilities.attach, capabilities.detach);
+        assert_eq!(capabilities.attach, capabilities.input_forwarding);
+        assert_eq!(capabilities.attach, capabilities.interactive);
     }
 }
 
@@ -81,7 +78,10 @@ fn capabilities_serializes_camel_case() {
         "occlusion",
         "wallpaperImage",
     ] {
-        assert!(json.get(field).is_some(), "missing capability field {field}");
+        assert!(
+            json.get(field).is_some(),
+            "missing capability field {field}"
+        );
     }
 }
 
@@ -137,4 +137,76 @@ fn window_not_found_error_serializes_for_ipc() {
     let error = Error::WindowNotFound("main".into());
     let json = serde_json::to_string(&error).unwrap();
     assert_eq!(json, r#""window with label \"main\" not found""#);
+}
+
+#[test]
+fn stop_and_restart_occlusion_monitor() {
+    let app = create_app();
+    app.wallpaper()
+        .start_occlusion_monitor()
+        .unwrap_or_else(|error| {
+            assert!(matches!(error, Error::Unsupported { .. }), "{error}");
+        });
+    app.wallpaper().stop_occlusion_monitor();
+}
+
+#[test]
+fn desktop_queries_answer_from_the_core() {
+    let app = create_app();
+    let wallpaper = app.wallpaper();
+    let visibility = wallpaper.visibility().expect("visibility");
+    for entry in &visibility {
+        assert!(!entry.monitor.is_empty());
+        assert!(entry.window_labels.is_empty(), "nothing is attached");
+    }
+    assert!(!wallpaper.dump_desktop().expect("dump").is_empty());
+    // Read only: the test never changes the icons on the desktop it runs on.
+    assert!(matches!(
+        wallpaper.desktop_icons_visible(),
+        Ok(_) | Err(Error::Core(_))
+    ));
+}
+
+#[test]
+fn optional_capabilities_follow_attach() {
+    let app = create_app();
+    let capabilities = app.wallpaper().capabilities();
+    let json = serde_json::to_value(&capabilities).unwrap();
+    for field in ["iconsCovered", "icons", "keyboardInput"] {
+        assert_eq!(
+            json.get(field).is_some(),
+            capabilities.attach,
+            "{field} is present exactly when attach is available"
+        );
+    }
+}
+
+#[test]
+fn event_names_are_stable() {
+    use tauri_plugin_wallpaper::*;
+    assert_eq!(EVENT_ATTACHED, "wallpaper://attached");
+    assert_eq!(EVENT_DETACHED, "wallpaper://detached");
+    assert_eq!(EVENT_PINNED, "wallpaper://pinned");
+    assert_eq!(EVENT_UNPINNED, "wallpaper://unpinned");
+    assert_eq!(EVENT_REATTACHED, "wallpaper://reattached");
+    assert_eq!(EVENT_OCCLUSION, "wallpaper://occlusion");
+    assert_eq!(EVENT_VISIBILITY, "wallpaper://visibility");
+    assert_eq!(EVENT_LOST, "wallpaper://lost");
+    assert_eq!(EVENT_ATTACH_FAILED, "wallpaper://attach-failed");
+    assert_eq!(EVENT_SHELL_RESTARTED, "wallpaper://shell-restarted");
+    assert_eq!(EVENT_GEOMETRY, "wallpaper://geometry");
+}
+
+#[test]
+fn visibility_with_a_window_reads_monitor_names_through_it() {
+    let app = create_app();
+    let _window = tauri::WebviewWindowBuilder::new(&app, "control", tauri::WebviewUrl::default())
+        .build()
+        .expect("failed to create mock window");
+    let visibility = app.wallpaper().visibility().expect("visibility");
+    for entry in &visibility {
+        assert!(!entry.monitor.is_empty());
+        assert!(entry.window_labels.is_empty(), "nothing is attached");
+    }
+    let _ = app.wallpaper().capabilities();
 }

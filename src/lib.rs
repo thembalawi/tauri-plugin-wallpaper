@@ -13,8 +13,9 @@ mod platform;
 mod state;
 
 pub use desktop::{
-    Wallpaper, EVENT_ATTACHED, EVENT_DETACHED, EVENT_OCCLUSION, EVENT_PINNED, EVENT_REATTACHED,
-    EVENT_UNPINNED,
+    Wallpaper, EVENT_ATTACHED, EVENT_ATTACH_FAILED, EVENT_DETACHED, EVENT_GEOMETRY, EVENT_LOST,
+    EVENT_OCCLUSION, EVENT_PINNED, EVENT_REATTACHED, EVENT_SHELL_RESTARTED, EVENT_UNPINNED,
+    EVENT_VISIBILITY,
 };
 pub use error::{Error, Result};
 
@@ -43,7 +44,12 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::start_occlusion_monitor,
             commands::stop_occlusion_monitor,
             commands::set_wallpaper_image,
-            commands::get_wallpaper_image
+            commands::get_wallpaper_image,
+            commands::visibility,
+            commands::desktop_icons_visible,
+            commands::set_desktop_icons_visible,
+            commands::repaint_desktop,
+            commands::dump_desktop
         ])
         .setup(|app, api| {
             let wallpaper = desktop::init(app, api)?;

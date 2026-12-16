@@ -1,21 +1,77 @@
 {
-  "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "enableAllProjectMcpServers": true,
-  "enabledMcpjsonServers": [
-    "MCP_DOCKER"
-  ],
-  "permissions": {
-    "allow": [
-      "mcp__MCP_DOCKER__sequentialthinking",
-      "mcp__ide__getDiagnostics",
-      "Bash(tree:*)",
-      "Bash(find:*)",
-      "Bash(npm:*)",
-      "Bash(cargo:*)"
-    ],
-    "ask": [
-    ],
-    "deny": [
-    ]
-  }
+	"$schema": "https://json.schemastore.org/claude-code-settings.json",
+	"permissions": {
+		"allow": [
+			"Bash(bun run *)",
+			"Bash(bun test)",
+			"Bash(bun test *)",
+			"Bash(bun scripts/*)",
+			"Bash(bun install)",
+			"Bash(bun install *)",
+			"Bash(bun pm pack *)",
+			"Bash(bunx --bun *)",
+			"Bash(cargo fmt)",
+			"Bash(cargo fmt *)",
+			"Bash(cargo clippy)",
+			"Bash(cargo clippy *)",
+			"Bash(cargo test)",
+			"Bash(cargo test *)",
+			"Bash(cargo check)",
+			"Bash(cargo check *)",
+			"Bash(cargo build)",
+			"Bash(cargo build *)",
+			"Bash(cargo doc)",
+			"Bash(cargo doc *)",
+			"Bash(cargo package)",
+			"Bash(cargo package *)",
+			"Bash(cargo tree)",
+			"Bash(cargo tree *)",
+			"Bash(git *)",
+			"Bash(gh run view *)",
+			"Bash(gh run list *)",
+			"Bash(gh run watch *)",
+			"Bash(gh pr view *)",
+			"Bash(gh pr checks *)",
+			"Read",
+			"Edit",
+			"Write"
+		],
+		"ask": [
+			"Bash(git push)",
+			"Bash(git push *)",
+			"Bash(git tag *)",
+			"Bash(bun run tauri*)",
+			"Bash(bunx tauri *)",
+			"Bash(bunx --bun tauri *)",
+			"Bash(cargo run*)"
+		],
+		"deny": [
+			"Bash(bun publish)",
+			"Bash(bun publish *)",
+			"Bash(bun x *)",
+			"Bash(bunx --bun npm *)",
+			"Bash(git push --force*)",
+			"Bash(git push -f*)",
+			"Bash(git push * --force*)",
+			"Bash(git push * -f*)",
+			"Bash(git push *+*)",
+			"Bash(cargo publish*)",
+			"Bash(cargo login*)",
+			"Bash(cargo owner*)",
+			"Bash(cargo yank*)",
+			"Bash(npm)",
+			"Bash(npm *)",
+			"Bash(npx)",
+			"Bash(npx *)",
+			"Bash(node)",
+			"Bash(node *)",
+			"Bash(pnpm)",
+			"Bash(pnpm *)",
+			"Bash(yarn)",
+			"Bash(yarn *)",
+			"Bash(gh repo create*)",
+			"Bash(gh release *)",
+			"Bash(gh workflow run*)"
+		]
+	}
 }

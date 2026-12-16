@@ -1,0 +1,49 @@
+html,
+body {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+}
+body {
+	font:
+		14px system-ui,
+		sans-serif;
+	color: #e8ebf2;
+	background: #1b1f2a;
+}
+#root {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	align-items: center;
+	justify-content: center;
+	height: 100%;
+}
+h1 {
+	margin: 0;
+	font-size: 18px;
+	font-weight: 600;
+}
+#hover {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 200px;
+	height: 120px;
+	user-select: none;
+	background: #3a4256;
+}
+#hover:hover {
+	background: #4caf50;
+}
+#key {
+	margin: 0;
+}
+#scroll {
+	box-sizing: border-box;
+	width: 300px;
+	height: 150px;
+	padding: 4px 8px;
+	overflow: auto;
+	background: #3a4256;
+}

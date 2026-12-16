@@ -17,6 +17,11 @@ Default permissions for the plugin
 - `allow-stop-occlusion-monitor`
 - `allow-set-wallpaper-image`
 - `allow-get-wallpaper-image`
+- `allow-visibility`
+- `allow-desktop-icons-visible`
+- `allow-set-desktop-icons-visible`
+- `allow-repaint-desktop`
+- `allow-dump-desktop`
 
 ## Permission Table
 
@@ -82,6 +87,32 @@ Denies the capabilities command without any pre-configured scope.
 <tr>
 <td>
 
+`wallpaper:allow-desktop-icons-visible`
+
+</td>
+<td>
+
+Enables the desktop_icons_visible command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`wallpaper:deny-desktop-icons-visible`
+
+</td>
+<td>
+
+Denies the desktop_icons_visible command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `wallpaper:allow-detach`
 
 </td>
@@ -101,6 +132,32 @@ Enables the detach command without any pre-configured scope.
 <td>
 
 Denies the detach command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`wallpaper:allow-dump-desktop`
+
+</td>
+<td>
+
+Enables the dump_desktop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`wallpaper:deny-dump-desktop`
+
+</td>
+<td>
+
+Denies the dump_desktop command without any pre-configured scope.
 
 </td>
 </tr>
@@ -212,6 +269,32 @@ Denies the pin command without any pre-configured scope.
 <tr>
 <td>
 
+`wallpaper:allow-repaint-desktop`
+
+</td>
+<td>
+
+Enables the repaint_desktop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`wallpaper:deny-repaint-desktop`
+
+</td>
+<td>
+
+Denies the repaint_desktop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `wallpaper:allow-reset`
 
 </td>
@@ -231,6 +314,32 @@ Enables the reset command without any pre-configured scope.
 <td>
 
 Denies the reset command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`wallpaper:allow-set-desktop-icons-visible`
+
+</td>
+<td>
+
+Enables the set_desktop_icons_visible command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`wallpaper:deny-set-desktop-icons-visible`
+
+</td>
+<td>
+
+Denies the set_desktop_icons_visible command without any pre-configured scope.
 
 </td>
 </tr>
@@ -361,6 +470,32 @@ Enables the unpin command without any pre-configured scope.
 <td>
 
 Denies the unpin command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`wallpaper:allow-visibility`
+
+</td>
+<td>
+
+Enables the visibility command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`wallpaper:deny-visibility`
+
+</td>
+<td>
+
+Denies the visibility command without any pre-configured scope.
 
 </td>
 </tr>

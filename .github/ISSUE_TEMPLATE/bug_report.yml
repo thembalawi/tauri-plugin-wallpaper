@@ -1,0 +1,70 @@
+name: Bug report
+description: Something tauri-plugin-wallpaper does wrong
+labels: [bug]
+body:
+  - type: input
+    id: plugin-version
+    attributes:
+      label: tauri-plugin-wallpaper version
+      description: The crate and the npm package, if they differ.
+      placeholder: "5.0.0"
+    validations:
+      required: true
+  - type: textarea
+    id: tauri-info
+    attributes:
+      label: tauri info
+      description: Run `bun tauri info` (or your package manager's equivalent) in your app and paste the output.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and version
+      description: The operating system, its version or build, and the CPU architecture.
+    validations:
+      required: true
+  - type: input
+    id: monitors
+    attributes:
+      label: Monitors
+      description: How many, and their resolution and scale.
+      placeholder: "2: 2560x1440 at 100%, 1920x1080 at 125%"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal code that reproduces the problem
+      description: Trim it down as far as you can; one window and one call beat your whole app.
+      render: ts
+      placeholder: |
+        import { attach } from "tauri-plugin-wallpaper";
+
+        await attach({ windowLabel: "wallpaper", forwardMouseInput: true });
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected vs actual
+      placeholder: |
+        Expected: ...
+        Actual: ...
+    validations:
+      required: true
+  - type: textarea
+    id: dump
+    attributes:
+      label: dumpDesktop() output
+      description: Paste the output of `await dumpDesktop()` while the problem shows.
+      render: shell
+  - type: textarea
+    id: capabilities
+    attributes:
+      label: capabilities() output
+      description: Paste `JSON.stringify(await capabilities())`.
+      render: json
+    validations:
+      required: true

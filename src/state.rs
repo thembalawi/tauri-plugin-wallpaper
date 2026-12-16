@@ -1,8 +1,3 @@
-//! Cross-platform bookkeeping of which windows are attached/pinned.
-//! Pure Rust so it is unit-testable without any OS calls; the Win32
-//! pinner keeps its own WNDPROC map as the low-level mechanism, this is
-//! the plugin-level source of truth.
-
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -16,7 +11,6 @@ struct Flags {
 pub(crate) struct WindowStates(Mutex<HashMap<String, Flags>>);
 
 impl WindowStates {
-    /// Returns true if the value changed.
     pub fn set_attached(&self, label: &str, attached: bool) -> bool {
         let mut map = self.0.lock().unwrap();
         let flags = map.entry(label.to_string()).or_default();
@@ -25,13 +19,23 @@ impl WindowStates {
         changed
     }
 
-    /// Returns true if the value changed.
     pub fn set_pinned(&self, label: &str, pinned: bool) -> bool {
         let mut map = self.0.lock().unwrap();
         let flags = map.entry(label.to_string()).or_default();
         let changed = flags.pinned != pinned;
         flags.pinned = pinned;
         changed
+    }
+
+    pub fn clear_attached(&self, label: &str) -> bool {
+        let mut map = self.0.lock().unwrap();
+        match map.get_mut(label) {
+            Some(flags) if flags.attached => {
+                flags.attached = false;
+                true
+            }
+            _ => false,
+        }
     }
 
     pub fn is_attached(&self, label: &str) -> bool {
@@ -48,14 +52,6 @@ impl WindowStates {
         let mut map = self.0.lock().unwrap();
         map.remove(label);
     }
-
-    pub fn attached_labels(&self) -> Vec<String> {
-        let map = self.0.lock().unwrap();
-        map.iter()
-            .filter(|(_, f)| f.attached)
-            .map(|(label, _)| label.clone())
-            .collect()
-    }
 }
 
 #[cfg(test)]
@@ -67,7 +63,6 @@ mod tests {
         let states = WindowStates::default();
         assert!(!states.is_attached("main"));
         assert!(!states.is_pinned("main"));
-        assert!(states.attached_labels().is_empty());
     }
 
     #[test]
@@ -81,7 +76,6 @@ mod tests {
         assert!(!states.is_pinned("wallpaper"));
         assert!(states.is_pinned("pin"));
         assert!(!states.is_attached("pin"));
-        assert_eq!(states.attached_labels(), vec!["wallpaper".to_string()]);
     }
 
     #[test]
@@ -101,5 +95,15 @@ mod tests {
         states.remove("w");
         assert!(!states.is_attached("w"));
         assert!(!states.is_pinned("w"));
+    }
+
+    #[test]
+    fn clear_attached_ignores_unknown_windows() {
+        let states = WindowStates::default();
+        assert!(!states.clear_attached("gone"));
+        assert!(states.set_attached("w", true));
+        assert!(states.clear_attached("w"));
+        assert!(!states.clear_attached("w"));
+        assert!(!states.is_attached("w"));
     }
 }

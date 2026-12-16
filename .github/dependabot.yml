@@ -1,0 +1,20 @@
+# No cargo entry: Dependabot checks out this repository alone and cannot resolve the core's path dependency.
+version: 2
+updates:
+  - package-ecosystem: bun
+    directories:
+      - /
+      - /examples/demo
+    schedule:
+      interval: monthly
+    groups:
+      dependencies:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
