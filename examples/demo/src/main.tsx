@@ -6,7 +6,8 @@ import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { availableMonitors, type Monitor, primaryMonitor } from "@tauri-apps/api/window";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom/client";
-import wallpaper, { type AttachOptions, type MonitorVisibility, WallpaperEvent } from "tauri-plugin-wallpaper";
+import * as wallpaper from "tauri-plugin-wallpaper";
+import { type AttachOptions, type MonitorVisibility, WallpaperEvent } from "tauri-plugin-wallpaper";
 
 const WALLPAPER = "wallpaper";
 
@@ -200,9 +201,9 @@ const App = () => {
 	);
 
 	useEffect(() => {
-		readDesktop().then((text) => {
+		void readDesktop().then((text) => {
 			desktop.current = text;
-			refresh();
+			return refresh();
 		});
 		const poll = setInterval(refresh, 2000);
 

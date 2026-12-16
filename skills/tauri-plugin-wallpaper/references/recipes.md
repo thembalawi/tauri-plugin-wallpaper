@@ -54,7 +54,7 @@ monitors.forEach((monitor, index) => {
 		decorations: false,
 		skipTaskbar: true,
 	});
-	window.once("tauri://created", () =>
+	void window.once("tauri://created", () =>
 		attach({
 			windowLabel: label,
 			monitor: monitor.name ?? undefined,

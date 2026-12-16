@@ -4,15 +4,15 @@ import type { Capabilities, MonitorVisibility } from "../lib/main";
 const invokeMock = mock((..._args: unknown[]): Promise<unknown> => Promise.resolve(undefined));
 const listenMock = mock((..._args: unknown[]): Promise<() => void> => Promise.resolve(() => {}));
 
-mock.module("@tauri-apps/api/core", () => ({
+await mock.module("@tauri-apps/api/core", () => ({
 	invoke: invokeMock,
 }));
 
-mock.module("@tauri-apps/api/event", () => ({
+await mock.module("@tauri-apps/api/event", () => ({
 	listen: listenMock,
 }));
 
-mock.module("@tauri-apps/api/window", () => ({
+await mock.module("@tauri-apps/api/window", () => ({
 	getCurrentWindow: () => ({
 		label: "current-window",
 	}),

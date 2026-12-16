@@ -253,7 +253,7 @@ function isFunctionConstant(symbol: ts.Symbol): boolean {
 }
 
 export function apiOf(entry: string): Api {
-	const config = ts.readConfigFile(join(ROOT, "tsconfig.json"), ts.sys.readFile);
+	const config = ts.readConfigFile(join(ROOT, "tsconfig.json"), (path) => ts.sys.readFile(path));
 	const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, ROOT);
 	const program = ts.createProgram(
 		[

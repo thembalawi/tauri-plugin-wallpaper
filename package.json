@@ -38,16 +38,18 @@
 	"scripts": {
 		"test": "bun test",
 		"typecheck": "bunx --bun tsc --noEmit && bunx --bun tsc --noEmit -p examples/docs",
-		"lint": "bunx --bun biome check .",
-		"fix": "bunx --bun biome check --write .",
+		"lint": "bunx --bun oxlint && bunx --bun oxfmt --check",
+		"fix": "bunx --bun oxlint --fix && bunx --bun oxfmt",
 		"build": "bun scripts/build.ts && bun scripts/reference.ts",
 		"skill": "bun scripts/skill.ts",
 		"prepublishOnly": "bun run build"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.5.10",
 		"@tauri-apps/api": "2.13.0",
 		"@types/bun": "1.4.5",
+		"oxfmt": "0.82.0",
+		"oxlint": "1.97.0",
+		"oxlint-tsgolint": "7.0.2009",
 		"typescript": "6.0.3"
 	}
 }
