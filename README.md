@@ -279,6 +279,38 @@ bunx skills sync
 
 Rust 1.93 or newer. Tauri 2.13 or newer.
 
+## Contributing
+
+You need Rust 1.93 or newer with [Tauri's prerequisites](https://v2.tauri.app/start/prerequisites/), Bun, and the core [`as-wallpaper`](https://github.com/thembalawi/as-wallpaper) cloned beside this repository:
+
+```bash
+git clone https://github.com/thembalawi/as-wallpaper ../as-wallpaper
+bun install
+```
+
+These pass before a pull request, and CI runs them too:
+
+```bash
+cargo fmt --all --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+bun run typecheck
+bun run lint # Oxlint and Oxfmt; bun run fix applies both
+bun test
+bun run build
+```
+
+The example app and the docs samples are crates of their own. In `examples/demo/src-tauri` and `examples/docs`, run `cargo fmt --check` and `cargo clippy -- -D warnings`. In `examples/demo`, run `bunx --bun tsc --noEmit` and `bun run build`.
+
+- Use `bun` and `bunx --bun`, never `node`, `npm` or `npx`.
+- A change to how a window becomes or stops being a wallpaper goes to `as-wallpaper`. This repository maps it to Tauri.
+- A new command goes into `build.rs`, `permissions/default.toml` and `lib/main.ts` in the same change.
+- A behaviour change updates this README and the [tutorial](./TUTORIAL.md) where they mention it, and `CHANGELOG.md` when users see it.
+- The support sentence at the top stays as it is. Other docs name no system.
+- No automatic test opens a window or changes the desktop.
+- One change per pull request. A commit message is one imperative line saying what and why.
+
 ## License
 
 MIT. Not affiliated with Tauri or CrabNebula.

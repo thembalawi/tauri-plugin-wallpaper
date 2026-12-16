@@ -4,6 +4,7 @@ dist/
 *.tgz
 pack/
 .claude/settings.local.json
+CLAUDE.local.md
 
 # Rust builds, and the schemas tauri-build writes into every app's gen/
 target/
