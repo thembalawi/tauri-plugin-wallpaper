@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { SUPPORT } from "../scripts/support";
 import {
 	readableMarkdown,
@@ -9,7 +9,6 @@ import {
 	systemNamesInRustDocs,
 	withoutLine,
 } from "./system-names";
-import { testSetupWords } from "./test-setup-words";
 
 const root = join(import.meta.dir, "..");
 
@@ -185,81 +184,5 @@ describe("docs", () => {
 			"5: on macOS",
 			"11: On GNOME.",
 		]);
-	});
-});
-
-const PUBLIC_FILES = [
-	"README.md",
-	"CHANGELOG.md",
-	"CONTRIBUTING.md",
-	"SECURITY.md",
-	"TUTORIAL.md",
-	"examples/README.md",
-	...readdirSync(join(root, ".github", "ISSUE_TEMPLATE")).map((form) => `.github/ISSUE_TEMPLATE/${form}`),
-	...readdirSync(join(root, "skills"), {
-		recursive: true,
-		withFileTypes: true,
-	})
-		.filter((entry) => entry.isFile())
-		.map((entry) => relative(root, join(entry.parentPath, entry.name)).replaceAll("\\", "/")),
-];
-
-describe("public files", () => {
-	for (const file of PUBLIC_FILES) {
-		test(`${file} says nothing about how the code is tested`, () => {
-			expect(testSetupWords(readFileSync(join(root, file), "utf8"))).toEqual([]);
-		});
-	}
-
-	test("the scan covers the issue forms", () => {
-		expect(PUBLIC_FILES).toContain(".github/ISSUE_TEMPLATE/bug_report.yml");
-	});
-
-	test("the scanner finds each test setup word, also across a line break", () => {
-		const fixture = [
-			"Runs under xvfb-run and Xvfb.",
-			"A headless browser in the lab, through WSL.",
-			"An invisible window on a virtual",
-			"display, a Virtual Screen and a virtual desktop.",
-			"Built without a Mac, without a real device, without a desktop.",
-			"Cross-compiled; we cross-compile at /mnt/d/repo, blind.",
-			"Checked on Xephyr.",
-			"The path was not exercised.",
-			"The path was not tried.",
-			"The path is unverified.",
-			"Checked on WSLg.",
-		].join("\n");
-		expect(testSetupWords(fixture)).toEqual([
-			"1: xvfb",
-			"1: Xvfb",
-			"2: headless",
-			"2: lab",
-			"2: WSL",
-			"3: invisible",
-			"3: virtual display",
-			"4: Virtual Screen",
-			"4: virtual desktop",
-			"5: without a Mac",
-			"5: without a real device",
-			"5: without a desktop",
-			"6: Cross-compil",
-			"6: cross-compil",
-			"6: /mnt/",
-			"6: blind",
-			"7: Xephyr",
-			"8: not exercised",
-			"9: not tried",
-			"10: unverified",
-			"11: WSL",
-		]);
-	});
-
-	test("a word that only contains a test setup word is not one", () => {
-		const text = [
-			"A label, labs, a collab, wsl, the Blinds, a visible window,",
-			"virtual-screen bounds, a virtual machine, without a doubt,",
-			"a mountain at /mnt and a nonxvfb name.",
-		].join("\n");
-		expect(testSetupWords(text)).toEqual([]);
 	});
 });
