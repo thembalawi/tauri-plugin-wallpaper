@@ -1,5 +1,4 @@
 import "./main.css";
-
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
@@ -79,16 +78,9 @@ const App = () => {
 
 	const fail = useCallback(
 		(action: string, error: unknown) => {
-			note(
-				`error: ${JSON.stringify({
-					action,
-					message: String(error),
-				})}`,
-			);
+			note(`error: ${JSON.stringify({ action, message: String(error) })}`);
 		},
-		[
-			note,
-		],
+		[note],
 	);
 
 	const refresh = useCallback(async () => {
@@ -99,14 +91,8 @@ const App = () => {
 		monitors.current = list;
 		primaryName.current = primary?.name ?? null;
 		setChoices([
-			{
-				value: "keep",
-				label: "keep (current rect)",
-			},
-			{
-				value: "primary",
-				label: "primary monitor",
-			},
+			{ value: "keep", label: "keep (current rect)" },
+			{ value: "primary", label: "primary monitor" },
 			...list.map((m, i) => ({
 				value: String(i),
 				label: `#${i} ${m.name ?? "?"} ${m.size.width}x${m.size.height} at ${m.position.x},${m.position.y} x${m.scaleFactor}${
@@ -149,10 +135,7 @@ const App = () => {
 				await refresh();
 			}
 		},
-		[
-			fail,
-			refresh,
-		],
+		[fail, refresh],
 	);
 
 	const attachWith = useCallback((options: AttachOptions) => {
@@ -182,22 +165,13 @@ const App = () => {
 			}
 			try {
 				await attachWith(options);
-				note(
-					`recreated: ${JSON.stringify({
-						cause,
-					})}`,
-				);
+				note(`recreated: ${JSON.stringify({ cause })}`);
 			} catch (error) {
 				fail("recreate", error);
 			}
 			await refresh();
 		},
-		[
-			attachWith,
-			fail,
-			note,
-			refresh,
-		],
+		[attachWith, fail, note, refresh],
 	);
 
 	useEffect(() => {
@@ -226,19 +200,13 @@ const App = () => {
 				unlisten.then((fn) => fn()).catch(() => {});
 			}
 		};
-	}, [
-		note,
-		recreate,
-		refresh,
-	]);
+	}, [note, recreate, refresh]);
 
 	useEffect(() => {
 		if (log && logRef.current) {
 			logRef.current.scrollTop = logRef.current.scrollHeight;
 		}
-	}, [
-		log,
-	]);
+	}, [log]);
 
 	const monitorName = () => {
 		if (placement === "keep") {
@@ -309,11 +277,7 @@ const App = () => {
 
 	const getImage = () =>
 		act("wallpaper-image", async () => {
-			note(
-				`wallpaper-image: ${JSON.stringify({
-					path: await wallpaper.getWallpaperImage(),
-				})}`,
-			);
+			note(`wallpaper-image: ${JSON.stringify({ path: await wallpaper.getWallpaperImage() })}`);
 		});
 
 	const startOcclusion = async () => {
@@ -341,28 +305,19 @@ const App = () => {
 				<legend>Attach</legend>
 				<label>
 					Placement{" "}
-					<select
-						id="placement"
-						onChange={(e) => setPlacement(e.target.value)}
-						value={selected}>
+					<select id="placement" onChange={(e) => setPlacement(e.target.value)} value={selected}>
 						{choices.map((choice) => (
-							<option
-								key={choice.value}
-								value={choice.value}>
+							<option key={choice.value} value={choice.value}>
 								{choice.label}
 							</option>
 						))}
 					</select>
 				</label>
 				<div>
-					<button
-						onClick={attach}
-						type="button">
+					<button onClick={attach} type="button">
 						Attach
 					</button>
-					<button
-						onClick={detach}
-						type="button">
+					<button onClick={detach} type="button">
 						Detach
 					</button>
 				</div>
@@ -370,14 +325,10 @@ const App = () => {
 
 			<fieldset>
 				<legend>Level</legend>
-				<button
-					onClick={() => act("pin", () => wallpaper.pin(WALLPAPER))}
-					type="button">
+				<button onClick={() => act("pin", () => wallpaper.pin(WALLPAPER))} type="button">
 					Pin
 				</button>
-				<button
-					onClick={() => act("unpin", () => wallpaper.unpin(WALLPAPER))}
-					type="button">
+				<button onClick={() => act("unpin", () => wallpaper.unpin(WALLPAPER))} type="button">
 					Unpin
 				</button>
 			</fieldset>
@@ -404,24 +355,16 @@ const App = () => {
 
 			<fieldset>
 				<legend>Desktop</legend>
-				<button
-					onClick={() => setIcons(true)}
-					type="button">
+				<button onClick={() => setIcons(true)} type="button">
 					Show icons
 				</button>
-				<button
-					onClick={() => setIcons(false)}
-					type="button">
+				<button onClick={() => setIcons(false)} type="button">
 					Hide icons
 				</button>
-				<button
-					onClick={() => act("repaint", () => wallpaper.repaintDesktop())}
-					type="button">
+				<button onClick={() => act("repaint", () => wallpaper.repaintDesktop())} type="button">
 					Repaint
 				</button>
-				<button
-					onClick={dump}
-					type="button">
+				<button onClick={dump} type="button">
 					Dump desktop
 				</button>
 			</fieldset>
@@ -441,7 +384,9 @@ const App = () => {
 						{rows.map((row) => (
 							<tr key={row.monitor}>
 								<td>{row.monitor}</td>
-								<td className={row.visible ? "visible" : "hidden"}>{row.visible ? "visible" : "hidden"}</td>
+								<td className={row.visible ? "visible" : "hidden"}>
+									{row.visible ? "visible" : "hidden"}
+								</td>
 								<td>{row.reasons.join(", ") || "-"}</td>
 								<td>{row.windowLabels.length}</td>
 							</tr>
@@ -450,9 +395,7 @@ const App = () => {
 				</table>
 			</fieldset>
 
-			<div
-				id="log"
-				ref={logRef}>
+			<div id="log" ref={logRef}>
 				{log}
 			</div>
 
@@ -470,26 +413,19 @@ const App = () => {
 					</label>
 					<button
 						onClick={() => act("wallpaper-image", () => wallpaper.setWallpaperImage(imagePath))}
-						type="button">
+						type="button"
+					>
 						Set image
 					</button>
-					<button
-						onClick={getImage}
-						type="button">
+					<button onClick={getImage} type="button">
 						Get image
 					</button>
 				</div>
 				<div>
-					<button
-						disabled={occlusion}
-						onClick={startOcclusion}
-						type="button">
+					<button disabled={occlusion} onClick={startOcclusion} type="button">
 						Start occlusion monitor
 					</button>
-					<button
-						disabled={!occlusion}
-						onClick={stopOcclusion}
-						type="button">
+					<button disabled={!occlusion} onClick={stopOcclusion} type="button">
 						Stop occlusion monitor
 					</button>
 				</div>

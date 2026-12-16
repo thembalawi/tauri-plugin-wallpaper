@@ -7,7 +7,5 @@
 		"outDir": "dist",
 		"rootDir": "lib"
 	},
-	"include": [
-		"lib/main.ts"
-	]
+	"include": ["lib/main.ts"]
 }

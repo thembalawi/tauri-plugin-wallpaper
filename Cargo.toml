@@ -50,8 +50,24 @@ webkit2gtk = "3"
 # The objc2 versions tao and wry use.
 [target."cfg(target_os = \"macos\")".dependencies]
 objc2 = "0.6.4"
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSGeometry", "NSProcessInfo", "NSString", "objc2-core-foundation"] }
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSEvent", "NSGraphicsContext", "NSResponder", "NSScreen", "NSView", "NSWindow", "objc2-core-foundation"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+	"std",
+	"NSArray",
+	"NSGeometry",
+	"NSProcessInfo",
+	"NSString",
+	"objc2-core-foundation",
+] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+	"std",
+	"NSEvent",
+	"NSGraphicsContext",
+	"NSResponder",
+	"NSScreen",
+	"NSView",
+	"NSWindow",
+	"objc2-core-foundation",
+] }
 
 [build-dependencies]
 tauri-plugin = { version = "2.8.1", features = ["build"] }

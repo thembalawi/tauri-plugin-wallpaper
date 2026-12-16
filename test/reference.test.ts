@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { apiOf, minimumOf, referenceOf, undocumented } from "../scripts/reference";
 import { systemNamesIn } from "./system-names";
 
@@ -42,47 +43,17 @@ describe("reference", () => {
 			"\\\\.\\DISPLAY1",
 			"GNOME and KDE",
 		]) {
-			expect(
-				systemNamesIn({
-					doc: name,
-				}),
-			).toHaveLength(1);
+			expect(systemNamesIn({ doc: name })).toHaveLength(1);
 		}
 		expect(
-			systemNamesIn({
-				types: [
-					{
-						name: "T",
-						fields: [
-							{
-								name: "f",
-								doc: "Only on Linux.",
-							},
-						],
-					},
-				],
-			}),
-		).toEqual([
-			".types[T].fields[f].doc: Only on Linux.",
-		]);
+			systemNamesIn({ types: [{ name: "T", fields: [{ name: "f", doc: "Only on Linux." }] }] }),
+		).toEqual([".types[T].fields[f].doc: Only on Linux."]);
 		expect(
-			systemNamesIn({
-				samples: [
-					{
-						id: "s",
-						code: "const x = 1; // runs on Windows\n",
-					},
-				],
-			}),
+			systemNamesIn({ samples: [{ id: "s", code: "const x = 1; // runs on Windows\n" }] }),
 		).toHaveLength(1);
 		expect(
 			systemNamesIn({
-				samples: [
-					{
-						id: "s",
-						code: "const windows = 1; // the attached windows\n",
-					},
-				],
+				samples: [{ id: "s", code: "const windows = 1; // the attached windows\n" }],
 			}),
 		).toEqual([]);
 		for (const clean of [
@@ -91,29 +62,19 @@ describe("reference", () => {
 			"the desktop shell",
 			"where `capabilities().mode` is `raised`",
 		]) {
-			expect(
-				systemNamesIn({
-					doc: clean,
-				}),
-			).toEqual([]);
+			expect(systemNamesIn({ doc: clean })).toEqual([]);
 		}
-		expect(
-			systemNamesIn({
-				name: "Windows",
-				signature: "x(): Windows",
-				type: "Windows",
-			}),
-		).toEqual([]);
+		expect(systemNamesIn({ name: "Windows", signature: "x(): Windows", type: "Windows" })).toEqual(
+			[],
+		);
 	});
 
 	test("names every exported function of lib/main.ts", () => {
-		const functions = [
-			...main.matchAll(/^export const (\w+) = \(/gm),
-		].map((match) => match[1] ?? "");
+		const functions = [...main.matchAll(/^export const (\w+) = \(/gm)].map(
+			(match) => match[1] ?? "",
+		);
 		expect(reference.functions.map((fn) => fn.name)).toEqual(functions);
-		expect(reference.constants.map((constant) => constant.name)).toEqual([
-			"WallpaperEvent",
-		]);
+		expect(reference.constants.map((constant) => constant.name)).toEqual(["WallpaperEvent"]);
 	});
 
 	test("carries every event the Rust side emits, each with its listener and payload", () => {
@@ -128,23 +89,13 @@ describe("reference", () => {
 			listener: "onLost",
 			payload: "LostEventPayload",
 		});
-		expect(lost?.fields.map((field) => field.name)).toEqual([
-			"windowLabel",
-			"cause",
-		]);
+		expect(lost?.fields.map((field) => field.name)).toEqual(["windowLabel", "cause"]);
 	});
 
 	test("carries the version, the Rust, Tauri and @tauri-apps/api minimums and the capabilities fields", () => {
 		const cargo = Bun.TOML.parse(read("Cargo.toml")) as {
-			package: {
-				version: string;
-				"rust-version": string;
-			};
-			dependencies: {
-				tauri: {
-					version: string;
-				};
-			};
+			package: { version: string; "rust-version": string };
+			dependencies: { tauri: { version: string } };
 		};
 		expect(reference.name).toBe("tauri-plugin-wallpaper");
 		expect(reference.version).toBe(pkg.version);
@@ -163,33 +114,30 @@ describe("reference", () => {
 				declared: cargo.dependencies.tauri.version,
 				file: "Cargo.toml",
 			},
-			{
-				name: "@tauri-apps/api",
-				minimum: minimumOf(api),
-				declared: api,
-				file: "package.json",
-			},
+			{ name: "@tauri-apps/api", minimum: minimumOf(api), declared: api, file: "package.json" },
 		]);
 		expect(reference.capabilities.map((field) => field.name)).toContain("attach");
-		expect(reference.capabilities).toEqual(reference.types.find((type) => type.name === "Capabilities")?.fields ?? []);
+		expect(reference.capabilities).toEqual(
+			reference.types.find((type) => type.name === "Capabilities")?.fields ?? [],
+		);
 	});
 
 	test("lists the default set and an allow and a deny permission for every command in build.rs", () => {
 		const block = /const COMMANDS: &\[&str\] = &\[([^\]]*)\]/.exec(read("build.rs"))?.[1] ?? "";
-		const commands = [
-			...block.matchAll(/"(\w+)"/g),
-		].map((match) => match[1] ?? "");
+		const commands = [...block.matchAll(/"(\w+)"/g)].map((match) => match[1] ?? "");
 		expect(commands.length).toBeGreaterThan(0);
 		const identifiers = reference.permissions.map((permission) => permission.identifier);
-		const defaults = reference.permissions.find((permission) => permission.identifier === "wallpaper:default");
+		const defaults = reference.permissions.find(
+			(permission) => permission.identifier === "wallpaper:default",
+		);
 		for (const command of commands) {
 			const kebab = command.replaceAll("_", "-");
 			expect(identifiers).toContain(`wallpaper:allow-${kebab}`);
 			expect(identifiers).toContain(`wallpaper:deny-${kebab}`);
 			expect(defaults?.permissions).toContain(`wallpaper:allow-${kebab}`);
-			expect(reference.permissions.find((p) => p.identifier === `wallpaper:allow-${kebab}`)?.allow).toEqual([
-				command,
-			]);
+			expect(
+				reference.permissions.find((p) => p.identifier === `wallpaper:allow-${kebab}`)?.allow,
+			).toEqual([command]);
 		}
 	});
 
@@ -266,13 +214,7 @@ describe("reference", () => {
 			const text = read(sample.file);
 			if (sample.language === "json") {
 				expect(sample.code).toBe(text);
-				expect(sample.title).toBe(
-					(
-						JSON.parse(text) as {
-							description: string;
-						}
-					).description,
-				);
+				expect(sample.title).toBe((JSON.parse(text) as { description: string }).description);
 			} else {
 				expect(`// ${sample.title}\n\n${sample.code}`).toBe(text);
 			}
@@ -291,9 +233,7 @@ describe("reference", () => {
 
 	test("every Rust sample is a binary of the docs crate, so cargo check compiles it", () => {
 		const manifest = Bun.TOML.parse(read("examples", "docs", "Cargo.toml")) as {
-			bin: {
-				path: string;
-			}[];
+			bin: { path: string }[];
 		};
 		const rust = reference.samples
 			.filter((sample) => sample.language === "rust")
@@ -304,27 +244,16 @@ describe("reference", () => {
 	test("the capability sample grants the plugin's default set", () => {
 		const capability = reference.samples.find((sample) => sample.language === "json");
 		expect(
-			(
-				JSON.parse(capability?.code ?? "{}") as {
-					permissions: string[];
-				}
-			).permissions,
+			(JSON.parse(capability?.code ?? "{}") as { permissions: string[] }).permissions,
 		).toContain("wallpaper:default");
 	});
 
 	test("scripts/reference.ts writes it", async () => {
 		const out = join(mkdtempSync(join(tmpdir(), "reference-")), "reference.json");
-		const proc = Bun.spawn(
-			[
-				process.execPath,
-				join(root, "scripts", "reference.ts"),
-				out,
-			],
-			{
-				stdout: "pipe",
-				stderr: "pipe",
-			},
-		);
+		const proc = Bun.spawn([process.execPath, join(root, "scripts", "reference.ts"), out], {
+			stdout: "pipe",
+			stderr: "pipe",
+		});
 		const [, stderr, exitCode] = await Promise.all([
 			new Response(proc.stdout).text(),
 			new Response(proc.stderr).text(),

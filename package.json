@@ -2,17 +2,28 @@
 	"name": "tauri-plugin-wallpaper",
 	"version": "5.0.0",
 	"description": "A Tauri plugin to set your window as wallpaper behind desktop icons",
-	"type": "module",
+	"keywords": [
+		"desktop",
+		"live-wallpaper",
+		"tauri",
+		"tauri-plugin",
+		"wallpaper"
+	],
+	"homepage": "https://mbalawi.com/tauri-plugin-wallpaper",
+	"bugs": {
+		"url": "https://github.com/thembalawi/tauri-plugin-wallpaper/issues"
+	},
 	"license": "MIT",
 	"author": "mbalawi (https://mbalawi.com)",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/thembalawi/tauri-plugin-wallpaper.git"
 	},
-	"bugs": {
-		"url": "https://github.com/thembalawi/tauri-plugin-wallpaper/issues"
-	},
-	"homepage": "https://mbalawi.com/tauri-plugin-wallpaper",
+	"files": [
+		"dist",
+		"skills"
+	],
+	"type": "module",
 	"exports": {
 		".": {
 			"types": "./dist/main.d.ts",
@@ -21,20 +32,6 @@
 		"./reference.json": "./dist/reference.json",
 		"./package.json": "./package.json"
 	},
-	"files": [
-		"dist",
-		"skills"
-	],
-	"peerDependencies": {
-		"@tauri-apps/api": "^2.13.0"
-	},
-	"keywords": [
-		"tauri",
-		"tauri-plugin",
-		"wallpaper",
-		"desktop",
-		"live-wallpaper"
-	],
 	"scripts": {
 		"test": "bun test",
 		"typecheck": "bunx --bun tsc --noEmit && bunx --bun tsc --noEmit -p examples/docs",
@@ -51,5 +48,8 @@
 		"oxlint": "1.97.0",
 		"oxlint-tsgolint": "7.0.2009",
 		"typescript": "6.0.3"
+	},
+	"peerDependencies": {
+		"@tauri-apps/api": "^2.13.0"
 	}
 }

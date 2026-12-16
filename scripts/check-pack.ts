@@ -28,9 +28,7 @@ export function packTargets(manifest: Manifest): string[] {
 			add(path);
 		}
 	}
-	return [
-		...found,
-	].sort();
+	return [...found].sort();
 }
 
 export function packProblems(manifest: Manifest, entries: readonly string[]): string[] {
@@ -43,38 +41,30 @@ export function packProblems(manifest: Manifest, entries: readonly string[]): st
 			.map((entry) => entry.replace(/^\.\//, "").replace(/\/+$/, ""))
 			.filter(
 				(entry) =>
-					![
-						...files,
-					].some((file) => file === entry || file.startsWith(`${entry}/`) || new Bun.Glob(entry).match(file)),
+					![...files].some(
+						(file) =>
+							file === entry || file.startsWith(`${entry}/`) || new Bun.Glob(entry).match(file),
+					),
 			)
 			.map((entry) => `missing ${entry} (named by package.json files)`),
-		...[
-			...files,
-		]
+		...[...files]
 			.filter((file) => file.endsWith(".map"))
 			.map((file) => `ships the source map ${file}`),
 	];
 }
 
 /** Run next to the tarball: GNU tar reads a drive letter as a remote host. */
-async function tar(tarball: string, flags: string, members: readonly string[] = []): Promise<string> {
-	const proc = Bun.spawn(
-		[
-			"tar",
-			flags,
-			basename(tarball),
-			...members,
-		],
-		{
-			cwd: dirname(tarball),
-			stdout: "pipe",
-			stderr: "inherit",
-		},
-	);
-	const [out, code] = await Promise.all([
-		new Response(proc.stdout).text(),
-		proc.exited,
-	]);
+async function tar(
+	tarball: string,
+	flags: string,
+	members: readonly string[] = [],
+): Promise<string> {
+	const proc = Bun.spawn(["tar", flags, basename(tarball), ...members], {
+		cwd: dirname(tarball),
+		stdout: "pipe",
+		stderr: "inherit",
+	});
+	const [out, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
 	if (code !== 0) {
 		throw new Error(`tar ${flags} ${tarball} exited with code ${code}`);
 	}
@@ -92,11 +82,7 @@ if (import.meta.main) {
 		.split(/\r?\n/)
 		.map((line) => line.trim())
 		.filter((line) => line !== "");
-	const manifest = JSON.parse(
-		await tar(tarball, "-xzOf", [
-			"package/package.json",
-		]),
-	) as Manifest;
+	const manifest = JSON.parse(await tar(tarball, "-xzOf", ["package/package.json"])) as Manifest;
 	const problems = packProblems(manifest, entries);
 	for (const problem of problems) {
 		process.stderr.write(

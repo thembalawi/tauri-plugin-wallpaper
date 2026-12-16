@@ -1,19 +1,11 @@
 {
 	"productName": "wallpaper-docs",
 	"identifier": "com.tauri.dev",
-	"build": {
-		"devUrl": "http://localhost:1420"
-	},
+	"build": { "devUrl": "http://localhost:1420" },
 	"app": {
-		"security": {
-			"csp": null
-		},
+		"security": { "csp": null },
 		"windows": [
-			{
-				"label": "main",
-				"title": "main",
-				"url": "index.html"
-			},
+			{ "label": "main", "title": "main", "url": "index.html" },
 			{
 				"label": "wallpaper",
 				"title": "wallpaper",
@@ -24,10 +16,5 @@
 			}
 		]
 	},
-	"bundle": {
-		"icon": [
-			"../demo/src-tauri/icons/icon.ico",
-			"../demo/src-tauri/icons/icon.png"
-		]
-	}
+	"bundle": { "icon": ["../demo/src-tauri/icons/icon.ico", "../demo/src-tauri/icons/icon.png"] }
 }

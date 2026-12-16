@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { SUPPORT } from "../scripts/support";
 import {
 	readableMarkdown,
@@ -12,27 +13,15 @@ import {
 
 const root = join(import.meta.dir, "..");
 
-const PAGES = [
-	"README.md",
-	"CHANGELOG.md",
-	"TUTORIAL.md",
-	"SECURITY.md",
-	"examples/README.md",
-];
+const PAGES = ["README.md", "CHANGELOG.md", "TUTORIAL.md", "SECURITY.md", "examples/README.md"];
 
 function rustFiles(dir: string): string[] {
-	return readdirSync(join(root, dir), {
-		withFileTypes: true,
-	}).flatMap((entry) => {
+	return readdirSync(join(root, dir), { withFileTypes: true }).flatMap((entry) => {
 		const path = `${dir}/${entry.name}`;
 		if (entry.isDirectory()) {
 			return rustFiles(path);
 		}
-		return entry.name.endsWith(".rs")
-			? [
-					path,
-				]
-			: [];
+		return entry.name.endsWith(".rs") ? [path] : [];
 	});
 }
 
@@ -45,9 +34,7 @@ const INTERNAL = "src/platform/";
 describe("docs", () => {
 	test("README.md holds the support sentence word for word, on a line of its own, once", () => {
 		const lines = readFileSync(join(root, "README.md"), "utf8").split(/\r?\n/);
-		expect(lines.filter((line) => line === SUPPORT)).toEqual([
-			SUPPORT,
-		]);
+		expect(lines.filter((line) => line === SUPPORT)).toEqual([SUPPORT]);
 		expect(SUPPORT).toBe(
 			"tauri-plugin-wallpaper runs on Windows 10 (22H2) and Windows 11, on Linux desktops with X11 or XWayland, and on macOS.",
 		);
@@ -55,7 +42,9 @@ describe("docs", () => {
 
 	for (const page of PAGES) {
 		test(`${page} names no system, desktop shell or version of one outside the support sentence`, () => {
-			expect(systemNamesInMarkdown(withoutLine(readFileSync(join(root, page), "utf8"), SUPPORT))).toEqual([]);
+			expect(
+				systemNamesInMarkdown(withoutLine(readFileSync(join(root, page), "utf8"), SUPPORT)),
+			).toEqual([]);
 		});
 	}
 
@@ -104,10 +93,7 @@ describe("docs", () => {
 			"      placeholder: |",
 			"        const win = new BrowserWindow({ skipTaskbar: true });",
 		].join("\n");
-		expect(systemNamesInForm(form)).toEqual([
-			"5: Windows build",
-			"6: Run winver on Linux.",
-		]);
+		expect(systemNamesInForm(form)).toEqual(["5: Windows build", "6: Run winver on Linux."]);
 	});
 
 	test("the check reads prose and the comments in code blocks, not code", () => {
@@ -144,14 +130,7 @@ describe("docs", () => {
 			"21: Back in prose: `HWND` and the menu",
 			"22: bar. See the dock.",
 		]);
-		expect(
-			readableMarkdown([
-				"```ts",
-				"const a = 1; // note",
-				"```",
-				"plain",
-			]),
-		).toEqual([
+		expect(readableMarkdown(["```ts", "const a = 1; // note", "```", "plain"])).toEqual([
 			"",
 			"note",
 			"",

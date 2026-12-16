@@ -223,9 +223,7 @@ export const capabilities = () => {
 export const attach = (windowLabelOrOptions?: WindowLabel | AttachOptions) => {
 	const options =
 		typeof windowLabelOrOptions === "string"
-			? {
-					windowLabel: windowLabelOrOptions,
-				}
+			? { windowLabel: windowLabelOrOptions }
 			: (windowLabelOrOptions ?? {});
 
 	return invoke(action(Action.Attach), {
@@ -243,11 +241,7 @@ export const attach = (windowLabelOrOptions?: WindowLabel | AttachOptions) => {
  * @param windowLabel The window label to detach. If not provided, the current window will be used.
  */
 export const detach = (windowLabel?: WindowLabel) => {
-	return invoke(action(Action.Detach), {
-		payload: {
-			windowLabel: windowLabel ?? currentLabel(),
-		},
-	});
+	return invoke(action(Action.Detach), { payload: { windowLabel: windowLabel ?? currentLabel() } });
 };
 
 /**
@@ -263,11 +257,7 @@ export const reset = () => {
  * @param windowLabel The window label to pin. If not provided, the current window will be used.
  */
 export const pin = (windowLabel?: WindowLabel) => {
-	return invoke(action(Action.Pin), {
-		payload: {
-			windowLabel: windowLabel ?? currentLabel(),
-		},
-	});
+	return invoke(action(Action.Pin), { payload: { windowLabel: windowLabel ?? currentLabel() } });
 };
 
 /**
@@ -275,11 +265,7 @@ export const pin = (windowLabel?: WindowLabel) => {
  * @param windowLabel The window label to unpin. If not provided, the current window will be used.
  */
 export const unpin = (windowLabel?: WindowLabel) => {
-	return invoke(action(Action.Unpin), {
-		payload: {
-			windowLabel: windowLabel ?? currentLabel(),
-		},
-	});
+	return invoke(action(Action.Unpin), { payload: { windowLabel: windowLabel ?? currentLabel() } });
 };
 
 /**
@@ -287,9 +273,7 @@ export const unpin = (windowLabel?: WindowLabel) => {
  */
 export const isAttached = (windowLabel?: WindowLabel) => {
 	return invoke<boolean>(action(Action.IsAttached), {
-		payload: {
-			windowLabel: windowLabel ?? currentLabel(),
-		},
+		payload: { windowLabel: windowLabel ?? currentLabel() },
 	});
 };
 
@@ -298,9 +282,7 @@ export const isAttached = (windowLabel?: WindowLabel) => {
  */
 export const isPinned = (windowLabel?: WindowLabel) => {
 	return invoke<boolean>(action(Action.IsPinned), {
-		payload: {
-			windowLabel: windowLabel ?? currentLabel(),
-		},
+		payload: { windowLabel: windowLabel ?? currentLabel() },
 	});
 };
 
@@ -312,10 +294,7 @@ export const isPinned = (windowLabel?: WindowLabel) => {
  */
 export const setInteractive = (interactive: boolean, windowLabel?: WindowLabel) => {
 	return invoke(action(Action.SetInteractive), {
-		payload: {
-			windowLabel: windowLabel ?? currentLabel(),
-			interactive,
-		},
+		payload: { windowLabel: windowLabel ?? currentLabel(), interactive },
 	});
 };
 
@@ -344,11 +323,7 @@ export const stopOcclusionMonitor = () => {
  * @param path Absolute path to the image file.
  */
 export const setWallpaperImage = (path: string) => {
-	return invoke(action(Action.SetWallpaperImage), {
-		payload: {
-			path,
-		},
-	});
+	return invoke(action(Action.SetWallpaperImage), { payload: { path } });
 };
 
 /**
@@ -377,11 +352,7 @@ export const desktopIconsVisible = () => {
  * Shows or hides the desktop icons. Applies asynchronously.
  */
 export const setDesktopIconsVisible = (visible: boolean) => {
-	return invoke(action(Action.SetDesktopIconsVisible), {
-		payload: {
-			visible,
-		},
-	});
+	return invoke(action(Action.SetDesktopIconsVisible), { payload: { visible } });
 };
 
 /**
@@ -423,11 +394,15 @@ export const onReattached = (handler: (payload: WindowEventPayload) => void): Pr
 	onWindowEvent(WallpaperEvent.Reattached, handler);
 
 /** Listens for occlusion changes (requires {@link startOcclusionMonitor}). */
-export const onOcclusionChanged = (handler: (payload: OcclusionEventPayload) => void): Promise<UnlistenFn> =>
+export const onOcclusionChanged = (
+	handler: (payload: OcclusionEventPayload) => void,
+): Promise<UnlistenFn> =>
 	listen<OcclusionEventPayload>(WallpaperEvent.Occlusion, (e) => handler(e.payload));
 
 /** Listens for visibility changes per monitor. */
-export const onVisibilityChanged = (handler: (payload: MonitorVisibility) => void): Promise<UnlistenFn> =>
+export const onVisibilityChanged = (
+	handler: (payload: MonitorVisibility) => void,
+): Promise<UnlistenFn> =>
 	listen<MonitorVisibility>(WallpaperEvent.Visibility, (e) => handler(e.payload));
 
 /**
@@ -438,15 +413,21 @@ export const onLost = (handler: (payload: LostEventPayload) => void): Promise<Un
 	listen<LostEventPayload>(WallpaperEvent.Lost, (e) => handler(e.payload));
 
 /** Listens for attaches that waited for the desktop layer and failed. */
-export const onAttachFailed = (handler: (payload: AttachFailedEventPayload) => void): Promise<UnlistenFn> =>
+export const onAttachFailed = (
+	handler: (payload: AttachFailedEventPayload) => void,
+): Promise<UnlistenFn> =>
 	listen<AttachFailedEventPayload>(WallpaperEvent.AttachFailed, (e) => handler(e.payload));
 
 /** Listens for restarts of the desktop shell. */
-export const onShellRestarted = (handler: (payload: ShellRestartedEventPayload) => void): Promise<UnlistenFn> =>
+export const onShellRestarted = (
+	handler: (payload: ShellRestartedEventPayload) => void,
+): Promise<UnlistenFn> =>
 	listen<ShellRestartedEventPayload>(WallpaperEvent.ShellRestarted, (e) => handler(e.payload));
 
 /** Listens for placement or scale changes of attached windows. */
-export const onGeometryChanged = (handler: (payload: GeometryEventPayload) => void): Promise<UnlistenFn> =>
+export const onGeometryChanged = (
+	handler: (payload: GeometryEventPayload) => void,
+): Promise<UnlistenFn> =>
 	listen<GeometryEventPayload>(WallpaperEvent.Geometry, (e) => handler(e.payload));
 
 export default {

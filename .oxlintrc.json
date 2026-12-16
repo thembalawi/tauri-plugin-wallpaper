@@ -38,11 +38,6 @@
 		"import/no-named-as-default": "off"
 	},
 	"overrides": [
-		{
-			"files": ["**/*.test.ts", "**/*.test.tsx"],
-			"rules": {
-				"typescript/await-thenable": "off"
-			}
-		}
+		{ "files": ["**/*.test.ts", "**/*.test.tsx"], "rules": { "typescript/await-thenable": "off" } }
 	]
 }

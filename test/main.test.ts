@@ -1,21 +1,16 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
+
 import type { Capabilities, MonitorVisibility } from "../lib/main";
 
 const invokeMock = mock((..._args: unknown[]): Promise<unknown> => Promise.resolve(undefined));
 const listenMock = mock((..._args: unknown[]): Promise<() => void> => Promise.resolve(() => {}));
 
-await mock.module("@tauri-apps/api/core", () => ({
-	invoke: invokeMock,
-}));
+await mock.module("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
-await mock.module("@tauri-apps/api/event", () => ({
-	listen: listenMock,
-}));
+await mock.module("@tauri-apps/api/event", () => ({ listen: listenMock }));
 
 await mock.module("@tauri-apps/api/window", () => ({
-	getCurrentWindow: () => ({
-		label: "current-window",
-	}),
+	getCurrentWindow: () => ({ label: "current-window" }),
 }));
 
 const {
@@ -96,9 +91,7 @@ describe("attach", () => {
 	});
 
 	it("uses the current window when options omit the label", async () => {
-		await attach({
-			forwardMouseInput: true,
-		});
+		await attach({ forwardMouseInput: true });
 		expect(invokeMock).toHaveBeenCalledWith("plugin:wallpaper|attach", {
 			payload: {
 				windowLabel: "current-window",
@@ -114,18 +107,14 @@ describe("detach", () => {
 	it("invokes the detach command with the given window label", async () => {
 		await detach("wallpaper");
 		expect(invokeMock).toHaveBeenCalledWith("plugin:wallpaper|detach", {
-			payload: {
-				windowLabel: "wallpaper",
-			},
+			payload: { windowLabel: "wallpaper" },
 		});
 	});
 
 	it("falls back to the current window label", async () => {
 		await detach();
 		expect(invokeMock).toHaveBeenCalledWith("plugin:wallpaper|detach", {
-			payload: {
-				windowLabel: "current-window",
-			},
+			payload: { windowLabel: "current-window" },
 		});
 	});
 });
@@ -141,27 +130,21 @@ describe("pin / unpin", () => {
 	it("pin invokes with the given window label", async () => {
 		await pin("pin");
 		expect(invokeMock).toHaveBeenCalledWith("plugin:wallpaper|pin", {
-			payload: {
-				windowLabel: "pin",
-			},
+			payload: { windowLabel: "pin" },
 		});
 	});
 
 	it("pin falls back to the current window label", async () => {
 		await pin();
 		expect(invokeMock).toHaveBeenCalledWith("plugin:wallpaper|pin", {
-			payload: {
-				windowLabel: "current-window",
-			},
+			payload: { windowLabel: "current-window" },
 		});
 	});
 
 	it("unpin invokes with the given window label", async () => {
 		await unpin("pin");
 		expect(invokeMock).toHaveBeenCalledWith("plugin:wallpaper|unpin", {
-			payload: {
-				windowLabel: "pin",
-			},
+			payload: { windowLabel: "pin" },
 		});
 	});
 });
@@ -216,9 +199,7 @@ describe("state queries", () => {
 		invokeMock.mockResolvedValueOnce(true);
 		await expect(isAttached("wallpaper")).resolves.toBe(true);
 		expect(invokeMock).toHaveBeenCalledWith("plugin:wallpaper|is_attached", {
-			payload: {
-				windowLabel: "wallpaper",
-			},
+			payload: { windowLabel: "wallpaper" },
 		});
 	});
 
@@ -226,9 +207,7 @@ describe("state queries", () => {
 		invokeMock.mockResolvedValueOnce(false);
 		await expect(isPinned()).resolves.toBe(false);
 		expect(invokeMock).toHaveBeenCalledWith("plugin:wallpaper|is_pinned", {
-			payload: {
-				windowLabel: "current-window",
-			},
+			payload: { windowLabel: "current-window" },
 		});
 	});
 });
@@ -237,20 +216,14 @@ describe("setInteractive", () => {
 	it("invokes with the interactive flag and window label", async () => {
 		await setInteractive(true, "wallpaper");
 		expect(invokeMock).toHaveBeenCalledWith("plugin:wallpaper|set_interactive", {
-			payload: {
-				windowLabel: "wallpaper",
-				interactive: true,
-			},
+			payload: { windowLabel: "wallpaper", interactive: true },
 		});
 	});
 
 	it("falls back to the current window label", async () => {
 		await setInteractive(false);
 		expect(invokeMock).toHaveBeenCalledWith("plugin:wallpaper|set_interactive", {
-			payload: {
-				windowLabel: "current-window",
-				interactive: false,
-			},
+			payload: { windowLabel: "current-window", interactive: false },
 		});
 	});
 });
@@ -269,9 +242,7 @@ describe("wallpaper image", () => {
 	it("setWallpaperImage invokes with the path", async () => {
 		await setWallpaperImage("C:/images/bg.png");
 		expect(invokeMock).toHaveBeenCalledWith("plugin:wallpaper|set_wallpaper_image", {
-			payload: {
-				path: "C:/images/bg.png",
-			},
+			payload: { path: "C:/images/bg.png" },
 		});
 	});
 
@@ -289,14 +260,8 @@ describe("event helpers", () => {
 		expect(listenMock).toHaveBeenCalledWith(WallpaperEvent.Attached, expect.any(Function));
 
 		const callback = listenMock.mock.calls[0]?.[1] as (event: unknown) => void;
-		callback({
-			payload: {
-				windowLabel: "wallpaper",
-			},
-		});
-		expect(handler).toHaveBeenCalledWith({
-			windowLabel: "wallpaper",
-		});
+		callback({ payload: { windowLabel: "wallpaper" } });
+		expect(handler).toHaveBeenCalledWith({ windowLabel: "wallpaper" });
 	});
 
 	it("onReattached subscribes to the reattached event", async () => {
@@ -310,16 +275,8 @@ describe("event helpers", () => {
 		expect(listenMock).toHaveBeenCalledWith(WallpaperEvent.Occlusion, expect.any(Function));
 
 		const callback = listenMock.mock.calls[0]?.[1] as (event: unknown) => void;
-		callback({
-			payload: {
-				windowLabel: "wallpaper",
-				occluded: true,
-			},
-		});
-		expect(handler).toHaveBeenCalledWith({
-			windowLabel: "wallpaper",
-			occluded: true,
-		});
+		callback({ payload: { windowLabel: "wallpaper", occluded: true } });
+		expect(handler).toHaveBeenCalledWith({ windowLabel: "wallpaper", occluded: true });
 	});
 });
 
@@ -328,13 +285,9 @@ describe("desktop commands", () => {
 		const list: MonitorVisibility[] = [
 			{
 				monitor: "\\\\.\\DISPLAY1",
-				windowLabels: [
-					"wallpaper",
-				],
+				windowLabels: ["wallpaper"],
 				visible: false,
-				reasons: [
-					"covered",
-				],
+				reasons: ["covered"],
 			},
 		];
 		invokeMock.mockResolvedValueOnce(list);
@@ -351,9 +304,7 @@ describe("desktop commands", () => {
 	it("setDesktopIconsVisible sends the flag", async () => {
 		await setDesktopIconsVisible(false);
 		expect(invokeMock).toHaveBeenCalledWith("plugin:wallpaper|set_desktop_icons_visible", {
-			payload: {
-				visible: false,
-			},
+			payload: { visible: false },
 		});
 	});
 
@@ -372,47 +323,29 @@ describe("new event helpers", () => {
 		{
 			subscribe: onVisibilityChanged as (handler: (payload: unknown) => void) => Promise<unknown>,
 			event: "wallpaper://visibility",
-			payload: {
-				monitor: "\\\\.\\DISPLAY1",
-				windowLabels: [],
-				visible: true,
-				reasons: [],
-			},
+			payload: { monitor: "\\\\.\\DISPLAY1", windowLabels: [], visible: true, reasons: [] },
 		},
 		{
 			subscribe: onLost as (handler: (payload: unknown) => void) => Promise<unknown>,
 			event: "wallpaper://lost",
-			payload: {
-				windowLabel: "wallpaper",
-				cause: "shellRestarted",
-			},
+			payload: { windowLabel: "wallpaper", cause: "shellRestarted" },
 		},
 		{
 			subscribe: onAttachFailed as (handler: (payload: unknown) => void) => Promise<unknown>,
 			event: "wallpaper://attach-failed",
-			payload: {
-				windowLabel: "wallpaper",
-				error: "the desktop layer was not found",
-			},
+			payload: { windowLabel: "wallpaper", error: "the desktop layer was not found" },
 		},
 		{
 			subscribe: onShellRestarted as (handler: (payload: unknown) => void) => Promise<unknown>,
 			event: "wallpaper://shell-restarted",
-			payload: {
-				crashLoop: false,
-			},
+			payload: { crashLoop: false },
 		},
 		{
 			subscribe: onGeometryChanged as (handler: (payload: unknown) => void) => Promise<unknown>,
 			event: "wallpaper://geometry",
 			payload: {
 				windowLabel: "wallpaper",
-				rect: {
-					x: -1920,
-					y: 357,
-					width: 1920,
-					height: 1080,
-				},
+				rect: { x: -1920, y: 357, width: 1920, height: 1080 },
 				scale: 1,
 				monitor: null,
 			},
@@ -426,9 +359,7 @@ describe("new event helpers", () => {
 			expect(listenMock).toHaveBeenCalledWith(event, expect.any(Function));
 
 			const callback = listenMock.mock.calls[0]?.[1] as (event: unknown) => void;
-			callback({
-				payload,
-			});
+			callback({ payload });
 			expect(handler).toHaveBeenCalledWith(payload);
 		});
 	}

@@ -13,10 +13,7 @@ import { attach, capabilities } from "tauri-plugin-wallpaper";
 
 const caps = await capabilities();
 if (caps.attach) {
-	await attach({
-		windowLabel: "wallpaper",
-		forwardMouseInput: true,
-	});
+	await attach({ windowLabel: "wallpaper", forwardMouseInput: true });
 }
 ```
 
@@ -55,10 +52,7 @@ monitors.forEach((monitor, index) => {
 		skipTaskbar: true,
 	});
 	void window.once("tauri://created", () =>
-		attach({
-			windowLabel: label,
-			monitor: monitor.name ?? undefined,
-		}),
+		attach({ windowLabel: label, monitor: monitor.name ?? undefined }),
 	);
 });
 ```
@@ -175,13 +169,7 @@ Let the app's windows call the wallpaper plugin.
 	"$schema": "../gen/schemas/desktop-schema.json",
 	"identifier": "default",
 	"description": "Let the app's windows call the wallpaper plugin.",
-	"windows": [
-		"main",
-		"wallpaper"
-	],
-	"permissions": [
-		"core:default",
-		"wallpaper:default"
-	]
+	"windows": ["main", "wallpaper"],
+	"permissions": ["core:default", "wallpaper:default"]
 }
 ```

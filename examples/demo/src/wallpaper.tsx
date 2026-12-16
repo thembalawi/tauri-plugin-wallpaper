@@ -1,14 +1,8 @@
 import "./wallpaper.css";
-
 import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 
-const LINES = Array.from(
-	{
-		length: 40,
-	},
-	(_, i) => `line ${i + 1}`,
-);
+const LINES = Array.from({ length: 40 }, (_, i) => `line ${i + 1}`);
 
 const App = () => {
 	const [clicks, setClicks] = useState(0);
@@ -35,10 +29,7 @@ const App = () => {
 			<div id="hover">hover me</div>
 			<div id="clicks">clicks: {clicks}</div>
 			<div>
-				<input
-					id="text"
-					placeholder="type here"
-				/>
+				<input id="text" placeholder="type here" />
 				<p id="key">last key: {lastKey}</p>
 			</div>
 			<div id="scroll">

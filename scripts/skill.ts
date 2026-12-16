@@ -1,6 +1,13 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { type FieldReference, type Reference, referenceOf, type Sample, type TypeReference } from "./reference";
+
+import {
+	type FieldReference,
+	type Reference,
+	referenceOf,
+	type Sample,
+	type TypeReference,
+} from "./reference";
 import { SUPPORT } from "./support";
 
 const ROOT = join(import.meta.dir, "..");
@@ -50,18 +57,17 @@ function fence(language: string, code: string): string {
 
 function fieldTable(fields: readonly FieldReference[]): string {
 	const rows = fields.map(
-		(field) => `| \`${field.name}${field.optional ? "?" : ""}\` | \`${cell(field.type)}\` | ${cell(field.doc)} |`,
+		(field) =>
+			`| \`${field.name}${field.optional ? "?" : ""}\` | \`${cell(field.type)}\` | ${cell(field.doc)} |`,
 	);
-	return [
-		"| Field | Type | Description |",
-		"| --- | --- | --- |",
-		...rows,
-	].join("\n");
+	return ["| Field | Type | Description |", "| --- | --- | --- |", ...rows].join("\n");
 }
 
 function typeSection(type: TypeReference): string {
 	const body =
-		type.kind === "type" ? fence("ts", `type ${type.name} = ${type.definition ?? ""};`) : fieldTable(type.fields);
+		type.kind === "type"
+			? fence("ts", `type ${type.name} = ${type.definition ?? ""};`)
+			: fieldTable(type.fields);
 	return `### \`${type.name}\`\n\n${linked(type.doc)}\n\n${body}`;
 }
 
@@ -81,10 +87,7 @@ function frontmatter(reference: Reference): string {
 	].join("\n");
 }
 
-const REQUIREMENT_NAMES: Record<string, string> = {
-	rust: "Rust",
-	tauri: "Tauri",
-};
+const REQUIREMENT_NAMES: Record<string, string> = { rust: "Rust", tauri: "Tauri" };
 
 function requirementText(reference: Reference): string {
 	return reference.requirements
@@ -194,39 +197,21 @@ ${events}
 }
 
 function permissionsMarkdown(reference: Reference): string {
-	const set = reference.permissions.find((permission) => permission.identifier === DEFAULT_PERMISSION);
-	const commands = new Map<
-		string,
-		{
-			allow: string;
-			deny: string;
-		}
-	>();
+	const set = reference.permissions.find(
+		(permission) => permission.identifier === DEFAULT_PERMISSION,
+	);
+	const commands = new Map<string, { allow: string; deny: string }>();
 	for (const permission of reference.permissions) {
 		for (const [command, kind] of [
-			...permission.allow.map((c) => [
-				c,
-				"allow",
-			]),
-			...permission.deny.map((c) => [
-				c,
-				"deny",
-			]),
-		] as [
-			string,
-			"allow" | "deny",
-		][]) {
-			const row = commands.get(command) ?? {
-				allow: "",
-				deny: "",
-			};
+			...permission.allow.map((c) => [c, "allow"]),
+			...permission.deny.map((c) => [c, "deny"]),
+		] as [string, "allow" | "deny"][]) {
+			const row = commands.get(command) ?? { allow: "", deny: "" };
 			row[kind] = permission.identifier;
 			commands.set(command, row);
 		}
 	}
-	const rows = [
-		...commands,
-	]
+	const rows = [...commands]
 		.map(([command, row]) => `| \`${command}\` | \`${row.allow}\` | \`${row.deny}\` |`)
 		.join("\n");
 	return `\`${DEFAULT_PERMISSION}\`: ${set?.description ?? ""}. It holds ${(set?.permissions ?? []).map((p) => `\`${p}\``).join(", ")}.
@@ -246,11 +231,7 @@ function apiMarkdown(reference: Reference): string {
 				`### \`${fn.name}\``,
 				fence("ts", fn.signature),
 				linked(fn.doc),
-				...(params.length > 0
-					? [
-							params.join("\n"),
-						]
-					: []),
+				...(params.length > 0 ? [params.join("\n")] : []),
 			].join("\n\n");
 		})
 		.join("\n\n");
@@ -310,7 +291,9 @@ ${events}
 }
 
 function recipesMarkdown(reference: Reference): string {
-	const recipes = reference.samples.map((s) => `## ${s.id}\n\n${s.title}\n\n${fence(s.language, s.code)}`).join("\n\n");
+	const recipes = reference.samples
+		.map((s) => `## ${s.id}\n\n${s.title}\n\n${fence(s.language, s.code)}`)
+		.join("\n\n");
 	return `# ${reference.name} ${reference.version} recipes
 
 Complete samples, each compiled against the plugin: TypeScript runs in the web view, Rust in the app, JSON is a capability file.
@@ -323,37 +306,20 @@ ${recipes}
 
 export function skillOf(reference: Reference): Map<string, string> {
 	return new Map([
-		[
-			"SKILL.md",
-			skillMarkdown(reference),
-		],
-		[
-			"references/api.md",
-			apiMarkdown(reference),
-		],
-		[
-			"references/events.md",
-			eventsMarkdown(reference),
-		],
-		[
-			"references/recipes.md",
-			recipesMarkdown(reference),
-		],
+		["SKILL.md", skillMarkdown(reference)],
+		["references/api.md", apiMarkdown(reference)],
+		["references/events.md", eventsMarkdown(reference)],
+		["references/recipes.md", recipesMarkdown(reference)],
 	]);
 }
 
 if (import.meta.main) {
 	const reference = referenceOf();
 	const dir = join(ROOT, skillDir(reference.name));
-	rmSync(dir, {
-		recursive: true,
-		force: true,
-	});
+	rmSync(dir, { recursive: true, force: true });
 	for (const [file, text] of skillOf(reference)) {
 		const path = join(dir, file);
-		mkdirSync(dirname(path), {
-			recursive: true,
-		});
+		mkdirSync(dirname(path), { recursive: true });
 		writeFileSync(path, text);
 	}
 	console.log(`wrote ${skillDir(reference.name)}/`);

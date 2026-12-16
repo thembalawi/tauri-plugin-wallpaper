@@ -68,19 +68,11 @@ const SYSTEM_NAME = new RegExp(
 	"iu",
 );
 
-const DESCRIPTION_KEYS = new Set([
-	"doc",
-	"title",
-	"description",
-]);
+const DESCRIPTION_KEYS = new Set(["doc", "title", "description"]);
 
 function readable(key: string, text: string): string {
 	if (key === "code") {
-		return [
-			...text.matchAll(/(?:^|\s)\/\/\s?(.*)$/gm),
-		]
-			.map((match) => match[1] ?? "")
-			.join("\n");
+		return [...text.matchAll(/(?:^|\s)\/\/\s?(.*)$/gm)].map((match) => match[1] ?? "").join("\n");
 	}
 	return DESCRIPTION_KEYS.has(key) ? text : "";
 }
@@ -92,12 +84,7 @@ export function namesSystem(text: string): boolean {
 export function systemNamesIn(value: unknown, path = ""): string[] {
 	if (Array.isArray(value)) {
 		return value.flatMap((item, index) => {
-			const label =
-				(item as {
-					name?: string;
-					id?: string;
-					identifier?: string;
-				} | null) ?? {};
+			const label = (item as { name?: string; id?: string; identifier?: string } | null) ?? {};
 			return systemNamesIn(item, `${path}[${label.name ?? label.id ?? label.identifier ?? index}]`);
 		});
 	}
@@ -109,11 +96,7 @@ export function systemNamesIn(value: unknown, path = ""): string[] {
 			return systemNamesIn(child, `${path}.${key}`);
 		}
 		const text = readable(key, child);
-		return namesSystem(text)
-			? [
-					`${path}.${key}: ${text}`,
-				]
-			: [];
+		return namesSystem(text) ? [`${path}.${key}: ${text}`] : [];
 	});
 }
 
@@ -131,19 +114,9 @@ const HASH_LANGUAGES = new Set([
 	"py",
 ]);
 
-const COMMENTLESS_LANGUAGES = new Set([
-	"json",
-	"text",
-	"txt",
-]);
+const COMMENTLESS_LANGUAGES = new Set(["json", "text", "txt"]);
 
-function commentsOf(
-	line: string,
-	language: string,
-	state: {
-		block: boolean;
-	},
-): string {
+function commentsOf(line: string, language: string, state: { block: boolean }): string {
 	if (COMMENTLESS_LANGUAGES.has(language)) {
 		return "";
 	}
@@ -186,9 +159,7 @@ function commentsOf(
 
 export function readableMarkdown(lines: readonly string[]): string[] {
 	let language: string | null = null;
-	const state = {
-		block: false,
-	};
+	const state = { block: false };
 	return lines.map((line) => {
 		const fence = FENCE.exec(line);
 		if (fence !== null) {
@@ -205,7 +176,11 @@ function namingLines(readable: readonly string[], numbers: readonly number[]): s
 	readable.forEach((text, index) => {
 		const next = readable[index + 1] ?? "";
 		const wraps =
-			text !== "" && next !== "" && !namesSystem(text) && !namesSystem(next) && namesSystem(`${text} ${next}`);
+			text !== "" &&
+			next !== "" &&
+			!namesSystem(text) &&
+			!namesSystem(next) &&
+			namesSystem(`${text} ${next}`);
 		if (namesSystem(text) || wraps) {
 			out.push(`${numbers[index]}: ${text.trim()}`);
 		}
