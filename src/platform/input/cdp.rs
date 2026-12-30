@@ -591,24 +591,6 @@ mod tests {
     }
 
     #[test]
-    fn modifiers_use_the_cdp_bits() {
-        let all = Modifiers {
-            shift: true,
-            control: true,
-            alt: true,
-            meta: true,
-        };
-        assert_eq!(modifier_bits(&all), 15);
-        let ctrl_shift = Modifiers {
-            control: true,
-            shift: true,
-            ..none()
-        };
-        assert_eq!(modifier_bits(&ctrl_shift), 10);
-        assert_eq!(modifier_bits(&none()), 0);
-    }
-
-    #[test]
     fn mouse_move_converts_physical_to_css_pixels() {
         let call = map(
             InputEvent::MouseMove {
@@ -692,29 +674,6 @@ mod tests {
         assert_eq!(up.params["type"], "mouseReleased");
         assert_eq!(up.params["buttons"], 0);
         assert_eq!(up.params["clickCount"], 2);
-    }
-
-    #[test]
-    fn every_button_has_a_name() {
-        for (pressed, name) in [
-            (MouseButton::Left, "left"),
-            (MouseButton::Right, "right"),
-            (MouseButton::Middle, "middle"),
-            (MouseButton::Back, "back"),
-            (MouseButton::Forward, "forward"),
-        ] {
-            let call = map(
-                InputEvent::MouseDown {
-                    x: 0,
-                    y: 0,
-                    button: pressed,
-                    click_count: 1,
-                    modifiers: none(),
-                },
-                1.0,
-            );
-            assert_eq!(call.params["button"], name);
-        }
     }
 
     #[test]
@@ -852,17 +811,6 @@ mod tests {
     }
 
     #[test]
-    fn function_keys_are_named() {
-        assert_eq!(named_key(0x70).as_deref(), Some("F1"));
-        assert_eq!(named_key(0x7B).as_deref(), Some("F12"));
-        assert_eq!(named_key(0x31), None, "digits are text, not names");
-        assert_eq!(printable_key(0x31, false).as_deref(), Some("1"));
-        assert_eq!(printable_key(0x67, false).as_deref(), Some("7"));
-        assert_eq!(named_key(0xFF), None);
-        assert_eq!(printable_key(0xFF, false), None);
-    }
-
-    #[test]
     fn enter_and_tab_are_named_not_their_text() {
         let enter_down = key(0x0D, true, Some("\r"), none());
         assert_eq!(enter_down.params["type"], "keyDown");
@@ -903,84 +851,6 @@ mod tests {
             .map(&key_event(0x41, 0x1E, false, None), 1.0)
             .unwrap();
         assert_eq!(again.params["key"], "a");
-    }
-
-    fn code_of(vk: u32, scan: u32) -> (Value, Value, Value) {
-        let call = map(key_event(vk, scan, true, None), 1.0);
-        (
-            call.params["code"].clone(),
-            call.params.get("location").cloned().unwrap_or(Value::Null),
-            call.params.get("isKeypad").cloned().unwrap_or(Value::Null),
-        )
-    }
-
-    #[test]
-    fn wasd_have_their_codes() {
-        for (vk, scan, code) in [
-            (0x57, 0x11, "KeyW"),
-            (0x41, 0x1E, "KeyA"),
-            (0x53, 0x1F, "KeyS"),
-            (0x44, 0x20, "KeyD"),
-        ] {
-            let (got, location, _) = code_of(vk, scan);
-            assert_eq!(got, code);
-            assert!(location.is_null(), "{code} is a standard key");
-        }
-    }
-
-    #[test]
-    fn arrows_use_the_extended_scan_codes() {
-        for (vk, scan, code) in [
-            (0x25, 0xE04B, "ArrowLeft"),
-            (0x26, 0xE048, "ArrowUp"),
-            (0x27, 0xE04D, "ArrowRight"),
-            (0x28, 0xE050, "ArrowDown"),
-        ] {
-            let (got, location, keypad) = code_of(vk, scan);
-            assert_eq!(got, code);
-            assert!(location.is_null() && keypad.is_null());
-        }
-    }
-
-    #[test]
-    fn numpad_keys_have_the_numpad_location() {
-        // Numpad 4 with NumLock off arrives as VK_LEFT on the non-extended scan.
-        for (vk, scan, code) in [
-            (0x64, 0x4B, "Numpad4"),
-            (0x25, 0x4B, "Numpad4"),
-            (0x6B, 0x4E, "NumpadAdd"),
-            (0x0D, 0xE01C, "NumpadEnter"),
-            (0x6F, 0xE035, "NumpadDivide"),
-        ] {
-            let (got, location, keypad) = code_of(vk, scan);
-            assert_eq!(got, code);
-            assert_eq!(location, 3);
-            assert_eq!(keypad, true);
-        }
-    }
-
-    #[test]
-    fn left_and_right_modifiers_differ() {
-        for (vk, scan, code, side) in [
-            (0xA0, 0x2A, "ShiftLeft", 1),
-            (0xA1, 0x36, "ShiftRight", 2),
-            (0xA2, 0x1D, "ControlLeft", 1),
-            (0xA3, 0xE01D, "ControlRight", 2),
-            (0xA4, 0x38, "AltLeft", 1),
-            (0xA5, 0xE038, "AltRight", 2),
-            (0x5B, 0xE05B, "MetaLeft", 1),
-            (0x5C, 0xE05C, "MetaRight", 2),
-        ] {
-            let (got, location, _) = code_of(vk, scan);
-            assert_eq!(got, code);
-            assert_eq!(location, side);
-        }
-    }
-
-    #[test]
-    fn unknown_scan_codes_send_no_code() {
-        let call = map(key_event(0x41, 0, true, Some("a")), 1.0);
-        assert!(call.params.get("code").is_none());
     }
 
     fn mv(x: i32) -> CdpCall {

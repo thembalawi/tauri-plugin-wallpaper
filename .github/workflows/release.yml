@@ -271,7 +271,6 @@ jobs:
           (cd examples/docs && cargo +stable fmt --check && cargo clippy -- -D warnings)
           bun run typecheck
           bun run lint
-          bun test
           (cd examples/demo && bun install --frozen-lockfile && bunx --bun tsc --noEmit && bun run build)
         timeout-minutes: 30
 

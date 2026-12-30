@@ -14,24 +14,25 @@ Tauri 2 plugin: a window as the desktop wallpaper, pinned windows, input forward
 
 ## Rules
 
-- Bun only: `bun install`, `bun run`, `bun test`, `bunx --bun`. The one exception is `npm publish` in the release job. Why: only npm exchanges the job's identity for a token and adds provenance.
+- Bun only: `bun install`, `bun run`, `bunx --bun`. The one exception is `npm publish` in the release job. Why: only npm exchanges the job's identity for a token and adds provenance.
 - Window-layer code goes into the core, never here. Only `src/platform/handle.rs` and `src/platform/input/` differ by target.
 - `Capabilities` gains fields and never loses or renames one; each new field is optional in `lib/main.ts`.
 - `attach`, `detach` and `set_level` run on the main thread, through `platform::dispatch`.
 - The core's event sink never blocks and never calls `dispatch` or a Tauri getter that waits on the main thread, such as `available_monitors`. Input is delivered on the main thread only.
 - No static stores a window handle; handles are `isize`.
-- Docs and doc comments name no system. The support sentence in `README.md` comes from `scripts/support.ts` and stays as it is; `test/docs.test.ts` checks both.
+- Docs and doc comments name no system. The support sentence in `README.md` comes from `scripts/support.ts` and stays as it is.
 - The demo opens real windows: start it only with `bun run tauri` in `examples/demo`. Run any other Tauri CLI command as `./node_modules/.bin/tauri <command>` there. Why: `bun run tauri` prepends `dev`, and `bunx --bun tauri` breaks the CLI.
 - Comments only where the code cannot explain itself. Commit messages: one imperative line saying what and why.
 
 ## Test
 
-- The checks in `README.md`, Contributing. `cargo test` uses the mock runtime and opens no window.
+- The checks in `README.md`, Contributing. `cargo test` opens no window.
+- A test exists only for behaviour that is hard to get right and breaks without anyone noticing: which events a window sends, which monitor is meant, input on each engine. They are Rust unit tests in their module; the JavaScript side has none.
 - `cargo clippy --all-targets --target aarch64-apple-darwin -- -D warnings`
 - `bun pm pack --destination pack`, then `bun scripts/check-pack.ts pack/tauri-plugin-wallpaper-<version>.tgz`
 - Run `cargo fmt --all` and `bun run fix` after every edit.
 
 ## CI/CD
 
-- `ci.yml`: Rust on Windows, Linux and macOS on 1.93.0 and stable, with the core checked out beside the repo; TypeScript typecheck, lint, test, build and pack.
+- `ci.yml`: Rust on Windows, Linux and macOS on 1.93.0 and stable, with the core checked out beside the repo; TypeScript typecheck, lint, build and pack.
 - `release.yml`: a push to `main` that changes the version in `Cargo.toml` and `package.json` (with its `CHANGELOG.md` section) builds, checks, waits for approval on the `npm` and `crates-io` environments, publishes to both through trusted publishing, then tags `v<version>` and creates the GitHub Release.

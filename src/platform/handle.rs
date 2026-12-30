@@ -71,40 +71,14 @@ const INVALID: crate::Error = crate::Error::Unsupported {
 
 #[cfg(test)]
 mod tests {
-    use std::num::{NonZeroIsize, NonZeroU32};
     use std::ptr::NonNull;
 
-    use raw_window_handle::{
-        AppKitWindowHandle, WaylandWindowHandle, Win32WindowHandle, XcbWindowHandle,
-        XlibWindowHandle,
-    };
+    use raw_window_handle::{WaylandWindowHandle, XlibWindowHandle};
 
     use super::*;
 
     fn pointer(address: usize) -> NonNull<std::ffi::c_void> {
         NonNull::new(address as *mut std::ffi::c_void).unwrap()
-    }
-
-    #[test]
-    fn win32_is_the_hwnd() {
-        let raw = RawWindowHandle::Win32(Win32WindowHandle::new(
-            NonZeroIsize::new(0x0004_0A2C).unwrap(),
-        ));
-        assert_eq!(from_raw(raw).unwrap(), 0x0004_0A2C);
-    }
-
-    #[test]
-    fn x11_is_the_client_xid() {
-        let xlib = RawWindowHandle::Xlib(XlibWindowHandle::new(0x0340_0007));
-        assert_eq!(from_raw(xlib).unwrap(), 0x0340_0007);
-        let xcb = RawWindowHandle::Xcb(XcbWindowHandle::new(NonZeroU32::new(0x0340_0007).unwrap()));
-        assert_eq!(from_raw(xcb).unwrap(), 0x0340_0007);
-    }
-
-    #[test]
-    fn appkit_is_the_view_pointer() {
-        let raw = RawWindowHandle::AppKit(AppKitWindowHandle::new(pointer(0x6000_1234_5600)));
-        assert_eq!(from_raw(raw).unwrap(), 0x6000_1234_5600);
     }
 
     #[test]

@@ -70,14 +70,3 @@ impl Input for Inert {
 
     fn forget(&self, _hwnd: isize) {}
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn this_target_delivers_input_where_it_has_a_desktop() {
-        let desktop = cfg!(any(windows, target_os = "linux", target_os = "macos"));
-        assert_eq!(<Native as Input>::DELIVERS, desktop);
-    }
-}

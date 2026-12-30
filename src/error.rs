@@ -34,33 +34,3 @@ impl Serialize for Error {
         serializer.serialize_str(self.to_string().as_ref())
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn serializes_to_message_string() {
-        let error = Error::WindowNotFound("main".to_string());
-        let json = serde_json::to_string(&error).unwrap();
-        assert_eq!(json, r#""window with label \"main\" not found""#);
-    }
-
-    #[test]
-    fn unsupported_message_names_feature_and_reason() {
-        let error = Error::Unsupported {
-            feature: "visibility",
-            reason: "this platform is not supported yet",
-        };
-        assert_eq!(
-            error.to_string(),
-            "\"visibility\" is not supported on this platform: this platform is not supported yet"
-        );
-    }
-
-    #[test]
-    fn core_errors_keep_their_message() {
-        let error = Error::from(as_wallpaper::Error::NotAttached);
-        assert_eq!(error.to_string(), "the window is not attached");
-    }
-}

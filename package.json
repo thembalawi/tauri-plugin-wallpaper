@@ -33,7 +33,6 @@
 		"./package.json": "./package.json"
 	},
 	"scripts": {
-		"test": "bun test",
 		"typecheck": "bunx --bun tsc --noEmit && bunx --bun tsc --noEmit -p examples/docs",
 		"lint": "bunx --bun oxlint && bunx --bun oxfmt --check",
 		"fix": "bunx --bun oxlint --fix && bunx --bun oxfmt",

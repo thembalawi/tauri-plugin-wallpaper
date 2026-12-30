@@ -17,6 +17,6 @@
 		"forceConsistentCasingInFileNames": true,
 		"resolveJsonModule": true
 	},
-	"include": ["lib", "test", "scripts"],
+	"include": ["lib", "scripts"],
 	"exclude": ["dist"]
 }

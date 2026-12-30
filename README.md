@@ -297,7 +297,6 @@ cargo test
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 bun run typecheck
 bun run lint # Oxlint and Oxfmt; bun run fix applies both
-bun test
 bun run build
 ```
 
