@@ -314,7 +314,7 @@ export function skillOf(reference: Reference): Map<string, string> {
 }
 
 if (import.meta.main) {
-	const reference = referenceOf();
+	const reference = await referenceOf();
 	const dir = join(ROOT, skillDir(reference.name));
 	rmSync(dir, { recursive: true, force: true });
 	for (const [file, text] of skillOf(reference)) {

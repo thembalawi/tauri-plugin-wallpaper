@@ -1,7 +1,34 @@
 import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-import ts from "typescript";
+import {
+	type Expression,
+	isArrowFunction,
+	isFunctionExpression,
+	isFunctionTypeNode,
+	isLiteralTypeNode,
+	isParameterDeclaration,
+	isPropertyDeclaration,
+	isPropertySignatureDeclaration,
+	isStringLiteral,
+	isTypeAliasDeclaration,
+	isUnionTypeNode,
+	isVariableDeclaration,
+	type TypeNode,
+} from "typescript/ast";
+import {
+	API,
+	type Checker,
+	formatDiagnostics,
+	type Signature,
+	SignatureKind,
+	type Symbol,
+	SymbolFlags,
+	type Type,
+	TypeFormatFlags,
+	isStringLiteralType,
+} from "typescript/async";
+import { type FileSystemCallbacks, serverFS } from "typescript/fs";
 
 export interface FieldReference {
 	name: string;
@@ -90,109 +117,146 @@ export interface Reference extends Api {
 }
 
 const ROOT = join(import.meta.dir, "..");
+const LIB = join(ROOT, "lib").replaceAll("\\", "/");
 const EVENTS = "WallpaperEvent";
 const CAPABILITIES = "Capabilities";
 
-const printer = ts.createPrinter({ removeComments: true });
+const COMMENT_PATTERN = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
 
-function textOf(node: ts.TypeNode): string {
-	return printer
-		.printNode(ts.EmitHint.Unspecified, node, node.getSourceFile())
+// The compiler prints `{@link name}` as `name`, and the readers of reference.json need the mark: the files are
+// handed to it with another one of the same length, put back in what it prints.
+const LINK_MARK = "{@link ";
+const HELD_LINK_MARK = "{#link ";
+
+const LINKS_KEPT: FileSystemCallbacks = {
+	directoryExists: serverFS.useOS,
+	fileExists: serverFS.useOS,
+	getAccessibleEntries: serverFS.useOS,
+	readFile: (path) =>
+		path.startsWith(`${LIB}/`)
+			? readFileSync(path, "utf8").replaceAll(LINK_MARK, HELD_LINK_MARK)
+			: serverFS.useOS,
+	realpath: serverFS.useOS,
+	stat: serverFS.useOS,
+	writeFile: serverFS.useOS,
+	removeFile: serverFS.useOS,
+};
+
+function writtenOf(text: string): string {
+	return text.replaceAll(HELD_LINK_MARK, LINK_MARK).trim();
+}
+
+interface Opened {
+	api: API;
+	checker: Checker;
+}
+
+async function textOf(node: TypeNode, { api }: Opened): Promise<string> {
+	const text = await api.printer.printNode(node);
+	return text
+		.replace(COMMENT_PATTERN, " ")
 		.replace(/\s+/g, " ")
-		.replace(/^\| /, "")
+		.replace(/^ ?\| /, "")
 		.trim();
 }
 
-function valuesOf(node: ts.TypeNode): string[] | null {
-	if (!ts.isUnionTypeNode(node)) {
+function valuesOf(node: TypeNode): string[] | null {
+	if (!isUnionTypeNode(node)) {
 		return null;
 	}
 	const values = node.types.map((member) =>
-		ts.isLiteralTypeNode(member) && ts.isStringLiteral(member.literal) ? member.literal.text : null,
+		isLiteralTypeNode(member) && isStringLiteral(member.literal) ? member.literal.text : null,
 	);
 	return values.every((value) => value !== null) ? values : null;
 }
 
-function docOf(symbol: ts.Symbol, checker: ts.TypeChecker): string {
-	return ts.displayPartsToString(symbol.getDocumentationComment(checker)).trim();
+async function docOf(symbol: Symbol, { checker }: Opened): Promise<string> {
+	return writtenOf(await symbol.getDocumentationComment(checker));
 }
 
-function tagOf(symbol: ts.Symbol, checker: ts.TypeChecker, name: string): string | null {
-	const tag = symbol.getJsDocTags(checker).find((t) => t.name === name);
-	return tag === undefined ? null : ts.displayPartsToString(tag.text).trim();
+async function tagOf(symbol: Symbol, { checker }: Opened, name: string): Promise<string | null> {
+	const tags = await symbol.getJsDocTags(checker);
+	const tag = tags.find((t) => t.name === name);
+	return tag === undefined ? null : writtenOf(tag.text ?? "");
 }
 
-function typeTextOf(symbol: ts.Symbol, checker: ts.TypeChecker): string {
-	const declaration = symbol.valueDeclaration;
+async function typeTextOf(symbol: Symbol, opened: Opened): Promise<string> {
+	const { checker } = opened;
+	const declaration = await symbol.valueDeclaration?.resolve();
 	if (
 		declaration !== undefined &&
-		(ts.isPropertySignature(declaration) ||
-			ts.isParameter(declaration) ||
-			ts.isPropertyDeclaration(declaration) ||
-			ts.isVariableDeclaration(declaration)) &&
+		(isPropertySignatureDeclaration(declaration) ||
+			isParameterDeclaration(declaration) ||
+			isPropertyDeclaration(declaration) ||
+			isVariableDeclaration(declaration)) &&
 		declaration.type !== undefined
 	) {
-		return textOf(declaration.type);
+		return await textOf(declaration.type, opened);
 	}
-	return checker.typeToString(
-		checker.getTypeOfSymbol(symbol),
+	return await checker.typeToString(
+		await checker.getTypeOfSymbol(symbol),
 		undefined,
-		ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseAliasDefinedOutsideCurrentScope,
+		TypeFormatFlags.NoTruncation | TypeFormatFlags.UseAliasDefinedOutsideCurrentScope,
 	);
 }
 
-function fieldsOf(type: ts.Type, checker: ts.TypeChecker): FieldReference[] {
-	return checker
-		.getPropertiesOfType(type)
-		.map((property) => ({
+async function fieldsOf(type: Type, opened: Opened): Promise<FieldReference[]> {
+	const fields: FieldReference[] = [];
+	for (const property of await opened.checker.getPropertiesOfType(type)) {
+		fields.push({
 			name: property.name,
-			type: typeTextOf(property, checker),
-			optional: (property.flags & ts.SymbolFlags.Optional) !== 0,
-			doc: docOf(property, checker),
-			default: tagOf(property, checker, "default"),
-		}));
+			type: await typeTextOf(property, opened),
+			optional: (property.flags & SymbolFlags.Optional) !== 0,
+			doc: await docOf(property, opened),
+			default: await tagOf(property, opened, "default"),
+		});
+	}
+	return fields;
 }
 
-function functionOf(
+async function functionOf(
 	name: string,
-	symbol: ts.Symbol,
-	signature: ts.Signature,
-	checker: ts.TypeChecker,
-) {
-	const params = signature.parameters.map((parameter) => {
-		const declaration = parameter.valueDeclaration;
-		return {
+	symbol: Symbol,
+	signature: Signature,
+	opened: Opened,
+): Promise<FunctionReference> {
+	const { checker } = opened;
+	const params: ParameterReference[] = [];
+	for (const parameter of await signature.getParameters()) {
+		const declaration = await parameter.valueDeclaration?.resolve();
+		params.push({
 			name: parameter.name,
-			type: typeTextOf(parameter, checker),
+			type: await typeTextOf(parameter, opened),
 			optional:
 				declaration !== undefined &&
-				ts.isParameter(declaration) &&
-				checker.isOptionalParameter(declaration),
-			doc: docOf(parameter, checker),
-		};
-	});
-	const returns = checker.typeToString(
-		signature.getReturnType(),
+				isParameterDeclaration(declaration) &&
+				(await checker.isOptionalParameter(declaration)),
+			doc: await docOf(parameter, opened),
+		});
+	}
+	const returns = await checker.typeToString(
+		await checker.getReturnTypeOfSignature(signature),
 		undefined,
-		ts.TypeFormatFlags.NoTruncation,
+		TypeFormatFlags.NoTruncation,
 	);
 	return {
 		name,
 		signature: `${name}(${params.map((p) => `${p.name}${p.optional ? "?" : ""}: ${p.type}`).join(", ")}): ${returns}`,
-		doc: docOf(symbol, checker),
+		doc: await docOf(symbol, opened),
 		params,
 		returns,
 	};
 }
 
-function typeOf(symbol: ts.Symbol, checker: ts.TypeChecker): TypeReference {
-	const declaration = symbol.declarations?.[0];
-	if (declaration !== undefined && ts.isTypeAliasDeclaration(declaration)) {
+async function typeOf(symbol: Symbol, opened: Opened): Promise<TypeReference> {
+	const declaration = await symbol.declarations[0]?.resolve();
+	const doc = await docOf(symbol, opened);
+	if (declaration !== undefined && isTypeAliasDeclaration(declaration)) {
 		return {
 			name: symbol.name,
 			kind: "type",
-			doc: docOf(symbol, checker),
-			definition: textOf(declaration.type),
+			doc,
+			definition: await textOf(declaration.type, opened),
 			values: valuesOf(declaration.type),
 			fields: [],
 		};
@@ -200,51 +264,45 @@ function typeOf(symbol: ts.Symbol, checker: ts.TypeChecker): TypeReference {
 	return {
 		name: symbol.name,
 		kind: "interface",
-		doc: docOf(symbol, checker),
+		doc,
 		definition: null,
 		values: null,
-		fields: fieldsOf(checker.getDeclaredTypeOfSymbol(symbol), checker),
+		fields: await fieldsOf(await opened.checker.getDeclaredTypeOfSymbol(symbol), opened),
 	};
 }
 
-function payloadOf(
-	node: ts.TypeNode,
-	checker: ts.TypeChecker,
-): { payload: string; fields: FieldReference[] } {
-	return { payload: textOf(node), fields: fieldsOf(checker.getTypeFromTypeNode(node), checker) };
+interface Listener {
+	name: string;
+	initializer: Expression;
 }
 
-function eventsOf(
-	events: ts.Symbol,
-	listeners: readonly ts.Symbol[],
-	checker: ts.TypeChecker,
-): EventReference[] {
-	return checker.getPropertiesOfType(checker.getTypeOfSymbol(events)).map((property) => {
-		const value = checker.getTypeOfSymbol(property);
-		if (!value.isStringLiteral()) {
+async function initializerOf(symbol: Symbol): Promise<Expression | undefined> {
+	const declaration = await symbol.valueDeclaration?.resolve();
+	return declaration !== undefined && isVariableDeclaration(declaration)
+		? declaration.initializer
+		: undefined;
+}
+
+async function eventsOf(
+	events: Symbol,
+	listeners: readonly Listener[],
+	opened: Opened,
+): Promise<EventReference[]> {
+	const { checker } = opened;
+	const references: EventReference[] = [];
+	for (const property of await checker.getPropertiesOfType(await checker.getTypeOfSymbol(events))) {
+		const value = await checker.getTypeOfSymbol(property);
+		if (!isStringLiteralType(value)) {
 			throw new Error(`${EVENTS}.${property.name} is not a string literal`);
 		}
 		const pattern = new RegExp(`\\b${EVENTS}\\.${property.name}\\b`);
-		const listener = listeners.find((symbol) => {
-			const declaration = symbol.valueDeclaration;
-			return (
-				declaration !== undefined &&
-				ts.isVariableDeclaration(declaration) &&
-				declaration.initializer !== undefined &&
-				pattern.test(declaration.initializer.getText())
-			);
-		});
-		const declaration = listener?.valueDeclaration;
-		const initializer =
-			declaration !== undefined && ts.isVariableDeclaration(declaration)
-				? declaration.initializer
-				: undefined;
+		const listener = listeners.find(({ initializer }) => pattern.test(initializer.getText()));
 		const handler =
-			initializer !== undefined && ts.isArrowFunction(initializer)
-				? initializer.parameters[0]?.type
+			listener !== undefined && isArrowFunction(listener.initializer)
+				? listener.initializer.parameters[0]?.type
 				: undefined;
 		const payload =
-			handler !== undefined && ts.isFunctionTypeNode(handler)
+			handler !== undefined && isFunctionTypeNode(handler)
 				? handler.parameters[0]?.type
 				: undefined;
 		if (listener === undefined || payload === undefined) {
@@ -252,79 +310,82 @@ function eventsOf(
 				`${EVENTS}.${property.name}: no exported listener \`(handler: (payload: T) => void)\` names it`,
 			);
 		}
-		return {
+		references.push({
 			name: value.value,
 			constant: property.name,
 			listener: listener.name,
-			doc: docOf(property, checker),
-			...payloadOf(payload, checker),
-		};
-	});
-}
-
-function isFunctionConstant(symbol: ts.Symbol): boolean {
-	const declaration = symbol.valueDeclaration;
-	return (
-		declaration !== undefined &&
-		ts.isVariableDeclaration(declaration) &&
-		declaration.initializer !== undefined &&
-		(ts.isArrowFunction(declaration.initializer) ||
-			ts.isFunctionExpression(declaration.initializer))
-	);
-}
-
-export function apiOf(entry: string): Api {
-	const config = ts.readConfigFile(join(ROOT, "tsconfig.json"), (path) => ts.sys.readFile(path));
-	const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, ROOT);
-	const program = ts.createProgram([entry], { ...options, noEmit: true });
-	const problems = ts.getPreEmitDiagnostics(program);
-	if (problems.length > 0) {
-		throw new Error(
-			ts.formatDiagnostics(problems, {
-				getCanonicalFileName: (name) => name,
-				getCurrentDirectory: () => ROOT,
-				getNewLine: () => "\n",
-			}),
-		);
+			doc: await docOf(property, opened),
+			payload: await textOf(payload, opened),
+			fields: await fieldsOf(await checker.getTypeFromTypeNode(payload), opened),
+		});
 	}
-	const checker = program.getTypeChecker();
-	const source = program.getSourceFile(entry);
-	const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
+	return references;
+}
+
+export async function apiOf(entry: string): Promise<Api> {
+	await using api = new API({ cwd: ROOT, fs: LINKS_KEPT });
+	const config = join(ROOT, "tsconfig.json");
+	const snapshot = await api.createSnapshot({ openProjects: [config] });
+	const project = snapshot.getConfiguredProject(config);
+	if (project === undefined) {
+		throw new Error(`${config} did not open`);
+	}
+	const { checker, program } = project;
+	const problems = [
+		...(await program.getSyntacticDiagnostics(entry)),
+		...(await program.getSemanticDiagnostics(entry)),
+	];
+	if (problems.length > 0) {
+		throw new Error(formatDiagnostics(problems, program));
+	}
+	const source = await program.getSourceFile(entry);
+	const moduleSymbol = source === undefined ? undefined : await checker.getSymbolAtLocation(source);
 	if (moduleSymbol === undefined) {
 		throw new Error(`${entry} is not a module`);
 	}
-	const api: Api = { functions: [], constants: [], types: [], events: [] };
-	const functions: ts.Symbol[] = [];
-	let events: ts.Symbol | undefined;
-	for (const exported of checker.getExportsOfModule(moduleSymbol)) {
+	const opened: Opened = { api, checker };
+	const reference: Api = { functions: [], constants: [], types: [], events: [] };
+	const listeners: Listener[] = [];
+	let events: Symbol | undefined;
+	for (const exported of await checker.getExportsOfModule(moduleSymbol)) {
 		const symbol =
-			exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+			exported.flags & SymbolFlags.Alias ? await checker.getAliasedSymbol(exported) : exported;
 		const name = exported.name;
 		if (name === "default") {
 			continue;
 		}
-		if (symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)) {
-			api.types.push(typeOf(symbol, checker));
+		if (symbol.flags & (SymbolFlags.Interface | SymbolFlags.TypeAlias)) {
+			reference.types.push(await typeOf(symbol, opened));
 			continue;
 		}
-		const signature = checker.getTypeOfSymbol(symbol).getCallSignatures()[0];
-		if (
-			(symbol.flags & ts.SymbolFlags.Function || isFunctionConstant(symbol)) &&
-			signature !== undefined
-		) {
-			api.functions.push(functionOf(name, symbol, signature, checker));
-			functions.push(symbol);
-		} else if (symbol.flags & ts.SymbolFlags.Variable) {
+		const [signature] = await checker.getSignaturesOfType(
+			await checker.getTypeOfSymbol(symbol),
+			SignatureKind.Call,
+		);
+		const initializer = await initializerOf(symbol);
+		const isFunction =
+			initializer !== undefined &&
+			(isArrowFunction(initializer) || isFunctionExpression(initializer));
+		if ((symbol.flags & SymbolFlags.Function || isFunction) && signature !== undefined) {
+			reference.functions.push(await functionOf(name, symbol, signature, opened));
+			if (initializer !== undefined) {
+				listeners.push({ name: symbol.name, initializer });
+			}
+		} else if (symbol.flags & SymbolFlags.Variable) {
 			if (name === EVENTS) {
 				events = symbol;
 			}
-			api.constants.push({ name, type: typeTextOf(symbol, checker), doc: docOf(symbol, checker) });
+			reference.constants.push({
+				name,
+				type: await typeTextOf(symbol, opened),
+				doc: await docOf(symbol, opened),
+			});
 		}
 	}
 	if (events !== undefined) {
-		api.events = eventsOf(events, functions, checker);
+		reference.events = await eventsOf(events, listeners, opened);
 	}
-	return api;
+	return reference;
 }
 
 export function undocumented(api: Api): string[] {
@@ -466,7 +527,7 @@ export function permissionsOf(root: string, plugin: string): Permission[] {
 	return permissions;
 }
 
-export function referenceOf(root: string = ROOT): Reference {
+export async function referenceOf(root: string = ROOT): Promise<Reference> {
 	const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
 		name: string;
 		version: string;
@@ -476,7 +537,7 @@ export function referenceOf(root: string = ROOT): Reference {
 		package: { name: string; "rust-version": string };
 		dependencies: { tauri: { version: string } };
 	};
-	const api = apiOf(join(root, "lib", "main.ts"));
+	const api = await apiOf(join(root, "lib", "main.ts"));
 	const capabilities = api.types.find((type) => type.name === CAPABILITIES);
 	if (capabilities === undefined) {
 		throw new Error(`lib/main.ts does not export ${CAPABILITIES}`);
@@ -508,7 +569,7 @@ export function referenceOf(root: string = ROOT): Reference {
 if (import.meta.main) {
 	const out =
 		process.argv[2] !== undefined ? resolve(process.argv[2]) : join(ROOT, "dist", "reference.json");
-	const reference = referenceOf();
+	const reference = await referenceOf();
 	const missing = undocumented(reference);
 	if (missing.length > 0) {
 		for (const line of missing) {

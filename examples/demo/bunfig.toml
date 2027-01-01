@@ -1,6 +1,7 @@
 [install]
 # Three days, in seconds. Why: most poisoned releases are found and pulled within days.
 minimumReleaseAge = 259200
+exact = true
 
 [run]
 bun = true

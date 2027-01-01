@@ -21,8 +21,8 @@ targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-apple-
 
 [dependencies]
 tauri = { version = "2.13", default-features = false }
-serde = "1.0.229"
-thiserror = "2.0.20"
+serde = "1.0.230"
+thiserror = "2.0.27"
 as-wallpaper = { version = "1.0.0", path = "../as-wallpaper" }
 # Tauri does not re-export raw-window-handle; the version is the one Tauri uses.
 raw-window-handle = "0.6"
@@ -49,7 +49,7 @@ webkit2gtk = "3"
 
 # The objc2 versions tao and wry use.
 [target."cfg(target_os = \"macos\")".dependencies]
-objc2 = "0.6.4"
+objc2 = "0.6.5"
 objc2-foundation = { version = "0.3.2", default-features = false, features = [
 	"std",
 	"NSArray",
