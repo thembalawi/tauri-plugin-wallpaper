@@ -1,4 +1,4 @@
-# tauri-plugin-wallpaper 5.0.0 recipes
+# tauri-plugin-wallpaper 5.0.1 recipes
 
 Complete samples, each compiled against the plugin: TypeScript runs in the web view, Rust in the app, JSON is a capability file.
 

@@ -1,6 +1,6 @@
 [package]
 name = "tauri-plugin-wallpaper"
-version = "5.0.0"
+version = "5.0.1"
 authors = ["mbalawi (https://mbalawi.com)"]
 description = "A Tauri plugin to set your window as wallpaper behind desktop icons"
 repository = "https://github.com/thembalawi/tauri-plugin-wallpaper"
@@ -23,7 +23,7 @@ targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-apple-
 tauri = { version = "2.13", default-features = false }
 serde = "1.0.230"
 thiserror = "2.0.27"
-as-wallpaper = { version = "1.0.0", path = "../as-wallpaper" }
+as-wallpaper = { version = "1.0.1", path = "../as-wallpaper" }
 # Tauri does not re-export raw-window-handle; the version is the one Tauri uses.
 raw-window-handle = "0.6"
 

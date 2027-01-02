@@ -6,7 +6,7 @@ license: MIT
 
 # tauri-plugin-wallpaper
 
-A Tauri 2 plugin that puts a window behind the desktop icons as the desktop wallpaper, with mouse and keyboard input, visibility events and recovery; it also pins windows above Show Desktop and sets the desktop wallpaper image. This skill describes version 5.0.0; it needs Rust 1.93, Tauri 2.13 and `@tauri-apps/api` 2.13 or newer.
+A Tauri 2 plugin that puts a window behind the desktop icons as the desktop wallpaper, with mouse and keyboard input, visibility events and recovery; it also pins windows above Show Desktop and sets the desktop wallpaper image. This skill describes version 5.0.1; it needs Rust 1.93, Tauri 2.13 and `@tauri-apps/api` 2.13 or newer.
 
 tauri-plugin-wallpaper runs on Windows 10 (22H2) and Windows 11, on Linux desktops with X11 or XWayland, and on macOS.
 

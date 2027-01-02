@@ -7,7 +7,7 @@ body:
     attributes:
       label: tauri-plugin-wallpaper version
       description: The crate and the npm package, if they differ.
-      placeholder: "5.0.0"
+      placeholder: "5.0.1"
     validations:
       required: true
   - type: textarea

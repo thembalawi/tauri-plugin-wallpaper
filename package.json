@@ -1,6 +1,6 @@
 {
 	"name": "tauri-plugin-wallpaper",
-	"version": "5.0.0",
+	"version": "5.0.1",
 	"description": "A Tauri plugin to set your window as wallpaper behind desktop icons",
 	"keywords": [
 		"desktop",

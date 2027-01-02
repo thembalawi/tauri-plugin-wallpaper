@@ -1,4 +1,4 @@
-# tauri-plugin-wallpaper 5.0.0 events
+# tauri-plugin-wallpaper 5.0.1 events
 
 Each listener takes a handler for the payload and returns `Promise<UnlistenFn>`; `await` it and call the function to stop listening.
 

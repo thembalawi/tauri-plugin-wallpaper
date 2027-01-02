@@ -6,6 +6,11 @@ All notable changes to tauri-plugin-wallpaper are documented here. The format fo
 
 The release workflow creates a GitHub Release for each version it publishes; a version published by hand is tagged by hand.
 
+## 5.0.1 - 2027-01-02
+
+- Windows: a wallpaper no longer counts as hidden by a fullscreen app when Windows only reports one, as it does for overlays and its own fullscreen surfaces, and for a while after they close. The window in front must fill its monitor.
+- Built on `as-wallpaper` 1.0.1.
+
 ## 5.0.0 - 2026-12-16
 
 - Requires Tauri 2.13 or newer: Tauri 2.13 moved to new releases of the native web view crates, and the plugin's have to match the ones Tauri uses. On Tauri 2.12, stay on 4.1.0.

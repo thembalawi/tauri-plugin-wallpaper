@@ -1,4 +1,4 @@
-# tauri-plugin-wallpaper 5.0.0 API
+# tauri-plugin-wallpaper 5.0.1 API
 
 Everything is exported from `tauri-plugin-wallpaper` and runs in the app's web view. Event payloads are in [events.md](events.md).
 
