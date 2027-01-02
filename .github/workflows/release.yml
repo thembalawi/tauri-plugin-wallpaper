@@ -270,6 +270,7 @@ jobs:
           (cd examples/demo/src-tauri && cargo +stable fmt --check && cargo clippy -- -D warnings)
           (cd examples/docs && cargo +stable fmt --check && cargo clippy -- -D warnings)
           bun run typecheck
+          (cd examples/demo && bun install --frozen-lockfile)
           bun run lint
           (cd examples/demo && bun install --frozen-lockfile && bunx --bun tsc --noEmit && bun run build)
         timeout-minutes: 30

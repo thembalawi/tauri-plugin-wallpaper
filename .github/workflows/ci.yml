@@ -156,6 +156,12 @@ jobs:
         run: bun run typecheck
         timeout-minutes: 2
 
+      # The type-aware linter reads the demo's tsconfig, which names types from the demo's own packages.
+      - name: Install the demo
+        run: bun install --frozen-lockfile
+        working-directory: examples/demo
+        timeout-minutes: 5
+
       - name: Lint
         run: bun run lint
         timeout-minutes: 2
